@@ -1,7 +1,7 @@
-import { Prisma, EstadoConsulta } from "@prisma/client";
+import { Prisma, EstadoConsulta, NivelUrgencia } from "@prisma/client";
 import prisma from "../../config/prisma";
 import { badRequest, conflict, notFound } from "../../errors/AppError";
-import { getTodayRange } from "../../shared/fechas";
+import { getTodayRange, RangoFechas } from "../../shared/fechas";
 import { notificarConsultaCompletada } from "../notificacion/notificacion.service";
 import {
   analizarConversacion,
@@ -26,6 +26,13 @@ export interface Solicitante {
 export interface RespuestaRonda {
   id_pr: number;
   respuesta: string;
+}
+/** Filtros del historial del paciente (Mejora 3). Los vacíos no filtran. */
+export interface FiltrosHistorial {
+  fecha: RangoFechas;
+  idEspecialidad?: number;
+  urgencia?: NivelUrgencia;
+  estado?: EstadoConsulta;
 }
 
 const INCLUDE_CONSULTA_COMPLETA = {
@@ -198,7 +205,9 @@ export async function corregirRespuesta(
 ) {
   const consulta = await cargarConsultaPropia(idConsulta, solicitante);
   if (consulta.estado !== "esperando_confirmacion") {
-    throw conflict("Solo puedes corregir respuestas antes de confirmar la consulta");
+    throw conflict(
+      "Solo puedes corregir respuestas antes de confirmar la consulta",
+    );
   }
 
   const ronda = consulta.rondas.find((r) =>
@@ -288,7 +297,8 @@ export async function confirmarConsulta(
     where: { id_consulta: idConsulta, estado: "esperando_confirmacion" },
     data: { estado: "completada" },
   });
-  if (count === 0) throw conflict("Esta consulta no está esperando confirmación");
+  if (count === 0)
+    throw conflict("Esta consulta no está esperando confirmación");
 
   return resultadoConsulta(idConsulta, true);
 }
@@ -336,24 +346,71 @@ export async function ocultarConsulta(idConsulta: number, idUsuario: number) {
   });
 }
 
-export async function obtenerHistorialPaciente(idUsuario: number) {
-  const paciente = await prisma.paciente.findUnique({
-    where: { id_usuario: idUsuario },
-  });
-  if (!paciente) return [];
+// Lo que muestra cada fila del historial. Los médicos van solo con el nombre:
+// lo usa el PDF del historial (HU-064 CA-2)
+const INCLUDE_HISTORIAL = {
+  especialidad_sugerida: true,
+  medicos_sugeridos: {
+    orderBy: { orden_sugerencia: "asc" },
+    select: { medico: { select: { usuario: { select: { nombre: true } } } } },
+  },
+} satisfies Prisma.ConsultaInclude;
 
-  return prisma.consulta.findMany({
-    where: { id_paciente: paciente.id_paciente, oculta_paciente: false }, // HU-065 CA-4
-    orderBy: { fecha_consulta: "desc" },
-    include: {
-      especialidad_sugerida: true,
-      // Solo el nombre: lo usa el PDF del historial (HU-064 CA-2)
-      medicos_sugeridos: {
-        orderBy: { orden_sugerencia: "asc" },
-        select: { medico: { select: { usuario: { select: { nombre: true } } } } },
-      },
-    },
-  });
+/** "Sin terminar" agrupa las que esperan respuestas y las que quedaron en proceso */
+function filtroEstado(estado?: EstadoConsulta): Prisma.ConsultaWhereInput {
+  if (!estado) return {};
+  if (estado === "esperando_respuestas") {
+    return { estado: { in: ["esperando_respuestas", "en_proceso"] } };
+  }
+  return { estado };
+}
+
+function whereHistorial(
+  idPaciente: number,
+  filtros: FiltrosHistorial,
+): Prisma.ConsultaWhereInput {
+  return {
+    id_paciente: idPaciente,
+    oculta_paciente: false, // HU-065 CA-4
+    fecha_consulta: filtros.fecha,
+    id_especialidad_sugerida: filtros.idEspecialidad,
+    nivel_urgencia: filtros.urgencia,
+    ...filtroEstado(filtros.estado),
+  };
+}
+
+/** Historial paginado y filtrado en el servidor (Mejora 3) */
+export async function obtenerHistorialPaciente(
+  idUsuario: number,
+  filtros: FiltrosHistorial,
+  pagina: number,
+  porPagina: number,
+) {
+  const idPaciente = await getIdPacientePorUsuario(idUsuario);
+  if (!idPaciente) {
+    return { consultas: [], total: 0, pagina, porPagina, totalPaginas: 0 };
+  }
+
+  const where = whereHistorial(idPaciente, filtros);
+  const [total, consultas] = await Promise.all([
+    prisma.consulta.count({ where }),
+    prisma.consulta.findMany({
+      where,
+      // id como desempate: dos consultas con la misma fecha no "saltan" de página
+      orderBy: [{ fecha_consulta: "desc" }, { id_consulta: "desc" }],
+      include: INCLUDE_HISTORIAL,
+      skip: (pagina - 1) * porPagina,
+      take: porPagina,
+    }),
+  ]);
+
+  return {
+    consultas,
+    total,
+    pagina,
+    porPagina,
+    totalPaginas: Math.ceil(total / porPagina),
+  };
 }
 
 // ─── Acceso ───────────────────────────────────────────────────────────────────
@@ -368,7 +425,10 @@ async function cargarConsultaCompleta(idConsulta: number) {
 }
 
 /** La consulta con sus rondas, solo si pertenece a quien la pide */
-async function cargarConsultaPropia(idConsulta: number, solicitante: Solicitante) {
+async function cargarConsultaPropia(
+  idConsulta: number,
+  solicitante: Solicitante,
+) {
   const consulta = await prisma.consulta.findUnique({
     where: { id_consulta: idConsulta },
     include: INCLUDE_RONDAS,
@@ -382,7 +442,10 @@ async function cargarConsultaPropia(idConsulta: number, solicitante: Solicitante
  * Lo que responden los endpoints del triage. Si la consulta acaba de completarse,
  * se avisa por correo al paciente (HU-070) y se informa si se pudo enviar.
  */
-async function resultadoConsulta(idConsulta: number, recienCompletada: boolean) {
+async function resultadoConsulta(
+  idConsulta: number,
+  recienCompletada: boolean,
+) {
   const correoEnviado = recienCompletada
     ? await notificarConsultaCompletada(idConsulta)
     : undefined;

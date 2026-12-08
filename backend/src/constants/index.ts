@@ -85,3 +85,7 @@ export const MENSAJE_CUENTA_ELIMINADA =
 export const CODIGO_CUENTA_DESACTIVADA = "CUENTA_DESACTIVADA";
 export const MENSAJE_CUENTA_DESACTIVADA =
   "Tu cuenta fue deshabilitada por un administrador. Comunícate con el administrador para reactivarla.";
+
+// ─── Historial del paciente (Mejora 3) ────────────────────────────────────────
+export const CONSULTAS_HISTORIAL_POR_PAGINA = 10;
+export const MAX_CONSULTAS_HISTORIAL_POR_PAGINA = 50;

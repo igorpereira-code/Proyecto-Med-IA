@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { NivelUrgencia, EstadoConsulta } from "@prisma/client";
 import {
   getIdPacientePorUsuario,
   crearConsulta,
@@ -12,14 +13,23 @@ import {
   obtenerHistorialPaciente,
   Solicitante,
   RespuestaRonda,
+  FiltrosHistorial,
 } from "./consulta.service";
 import { ok, AuthenticatedRequest } from "../../shared/types";
 import { badRequest, forbidden } from "../../errors/AppError";
 import { obtenerIdentificadorAnonimo } from "../../shared/sesion";
+import { parsearRangoFechas } from "../../shared/fechas";
+import {
+  parsearEnteroQuery,
+  parsearIdQuery,
+  parsearOpcion,
+} from "../../shared/query";
 import {
   MIN_LONGITUD_DESCRIPCION,
   MAX_LONGITUD_DESCRIPCION,
   MAX_LONGITUD_RESPUESTA,
+  CONSULTAS_HISTORIAL_POR_PAGINA,
+  MAX_CONSULTAS_HISTORIAL_POR_PAGINA,
 } from "../../constants";
 import { calcularUsoDiario } from "../../middleware/dailyLimit.middleware";
 
@@ -66,6 +76,23 @@ function validarRespuestas(valor: unknown): RespuestaRonda[] {
   });
 }
 
+/** ?desde&hasta&especialidad&urgencia&estado del historial (Mejora 3) */
+function leerFiltrosHistorial(query: Request["query"]): FiltrosHistorial {
+  return {
+    fecha: parsearRangoFechas(query.desde, query.hasta),
+    idEspecialidad: parsearIdQuery(query.especialidad, "especialidad"),
+    urgencia: parsearOpcion(
+      query.urgencia,
+      Object.values(NivelUrgencia),
+      "urgencia",
+    ),
+    estado: parsearOpcion(
+      query.estado,
+      Object.values(EstadoConsulta),
+      "estado",
+    ),
+  };
+}
 function parsearId(valor: string, nombre: string): number {
   const id = Number(valor);
   if (!Number.isInteger(id) || id <= 0) throw badRequest(`${nombre} inválido`);
@@ -182,10 +209,32 @@ export async function eliminar(req: Request, res: Response) {
   res.json(ok({ message: "Consulta eliminada de tu historial" }));
 }
 
+/** GET /consultas/historial?pagina&porPagina&desde&hasta&especialidad&urgencia&estado (Mejora 3) */
 export async function historial(req: Request, res: Response) {
   const usuario = (req as AuthenticatedRequest).usuario;
-  const consultas = await obtenerHistorialPaciente(usuario.id_usuario);
-  res.json(ok(consultas));
+  const filtros = leerFiltrosHistorial(req.query);
+  const pagina = parsearEnteroQuery(
+    req.query.pagina,
+    "pagina",
+    1,
+    Number.MAX_SAFE_INTEGER,
+  );
+  const porPagina = parsearEnteroQuery(
+    req.query.porPagina,
+    "porPagina",
+    CONSULTAS_HISTORIAL_POR_PAGINA,
+    MAX_CONSULTAS_HISTORIAL_POR_PAGINA,
+  );
+  res.json(
+    ok(
+      await obtenerHistorialPaciente(
+        usuario.id_usuario,
+        filtros,
+        pagina,
+        porPagina,
+      ),
+    ),
+  );
 }
 
 export async function restantes(req: Request, res: Response) {
