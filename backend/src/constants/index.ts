@@ -108,3 +108,5 @@ export const MAX_CONSULTAS_HISTORIAL_EXPORTACION = 500;
 export const MESES_RESUMEN_URGENCIAS = 6; // gráfico "urgencias por mes" de Mi resumen
 export const DIAS_VENTANA_RECURRENCIA = 90; // aviso: misma especialidad varias veces en este período
 export const MIN_CONSULTAS_RECURRENCIA = 3;
+
+export const MAX_LONGITUD_RESUMEN_HISTORIAL_IA = 200; // resumen de cada consulta anterior en el mensaje
