@@ -130,6 +130,8 @@ model Consulta {
   resumen_sintomas         String?                         // HU-055
   especialidades_alternativas Json?                        // HU-057
   oculta_paciente          Boolean         @default(false) // HU-065
+  id_consulta_relacionada  Int?                            // Mejora 3: consulta anterior relacionada
+  explicacion_relacion     String?                         // Mejora 3: por qué la IA las relacionó
   estado                   EstadoConsulta  @default(en_proceso)
   fecha_consulta           DateTime        @default(now())
   created_at               DateTime        @default(now())
@@ -139,6 +141,11 @@ model Consulta {
   rondas                   RondaPreguntas[]
   sintomas_extraidos       SintomaExtraido[]
   medicos_sugeridos        MedicoSugerido[]
+
+  consulta_relacionada     Consulta?      @relation("ConsultaRelacionada", fields: [id_consulta_relacionada], references: [id_consulta], onDelete: SetNull)
+  consultas_posteriores    Consulta[]     @relation("ConsultaRelacionada")
+
+  @@index([id_consulta_relacionada])
 }
 
 model RondaPreguntas {
