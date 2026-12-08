@@ -36,6 +36,18 @@ export const MAX_ITEMS_RESUMEN = 5; // HU-055: "Entendí que tienes: …"
 export const MENSAJE_IDIOMA_NO_SOPORTADO =
   "Med-IA opera en español e inglés; por favor, reformulá tu consulta."; // HU-054
 
+// Mejora 1 (triage guiado): preguntas con opciones. La respuesta se sigue guardando
+// como texto ("Sí", "7/10", "Fiebre, Náuseas", "Sí — desde ayer"); el frontend usa los mismos valores.
+export const RESPUESTA_NO_SE = "No estoy seguro/a";
+export const SEPARADOR_DETALLE_RESPUESTA = " — "; // "Sí — desde ayer"
+export const SEPARADOR_OPCIONES_RESPUESTA = ", "; // opción múltiple: "Fiebre, Náuseas"
+export const OPCIONES_SI_NO = ["Sí", "No"];
+export const MIN_OPCIONES_PREGUNTA = 2;
+export const MAX_OPCIONES_PREGUNTA = 6;
+export const MAX_LONGITUD_OPCION = 60;
+export const ESCALA_MAXIMA = 10; // escala de intensidad: de 1 a 10
+export const EDAD_MAXIMA_PACIENTE = 120;
+
 // ─── Admin ────────────────────────────────────────────────────────────────────
 export const MAX_CONSULTAS_RECIENTES_ADMIN = 20; // también es el tamaño de página de la sección Consultas
 

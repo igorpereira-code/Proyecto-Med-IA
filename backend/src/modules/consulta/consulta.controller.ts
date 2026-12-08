@@ -27,6 +27,7 @@ import {
   parsearOpcion,
 } from "../../shared/query";
 import {
+  EDAD_MAXIMA_PACIENTE,
   MIN_LONGITUD_DESCRIPCION,
   MAX_LONGITUD_DESCRIPCION,
   MAX_LONGITUD_RESPUESTA,
@@ -53,6 +54,21 @@ function validarDescripcion(valor: unknown): string {
     );
   }
   return descripcion;
+}
+
+/** Mejora 1: edad opcional al iniciar (el registrado con fecha de nacimiento usa la de su perfil) */
+function validarEdad(valor: unknown): number | undefined {
+  if (valor === undefined || valor === null || valor === "") return undefined;
+  const edad =
+    typeof valor === "number" || typeof valor === "string"
+      ? Number(valor)
+      : NaN;
+  if (!Number.isInteger(edad) || edad < 0 || edad > EDAD_MAXIMA_PACIENTE) {
+    throw badRequest(
+      `La edad debe ser un número entero entre 0 y ${EDAD_MAXIMA_PACIENTE}`,
+    );
+  }
+  return edad;
 }
 
 function validarRespuesta(valor: unknown): string {
@@ -116,6 +132,7 @@ async function obtenerSolicitante(req: Request): Promise<Solicitante> {
 
 export async function iniciar(req: Request, res: Response) {
   const descripcion = validarDescripcion(req.body?.descripcion_sintomas);
+  const edad = validarEdad(req.body?.edad);
   const usuario = (req as AuthenticatedRequest).usuario;
 
   let idPaciente: number | undefined;
@@ -129,6 +146,7 @@ export async function iniciar(req: Request, res: Response) {
     idPaciente,
     sesionAnonimo: idPaciente ? undefined : obtenerIdentificadorAnonimo(req),
     ip: req.ip ?? "desconocida",
+    edad,
   });
   res.status(201).json(ok(consulta));
 }

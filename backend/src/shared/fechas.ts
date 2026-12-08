@@ -30,6 +30,34 @@ export function parsearFechaLocal(valor: string): Date | null {
   return fecha;
 }
 
+// ─── Fecha de nacimiento (Mejora 1) ───────────────────────────────────────────
+// Es un día sin hora: se guarda a medianoche UTC para que no cambie de día
+// según la zona horaria del servidor que la lea (Render está en UTC; local, en Bolivia).
+
+/** 'AAAA-MM-DD' → medianoche UTC de ese día. null si no es una fecha real. */
+export function parsearFechaSinHora(valor: string): Date | null {
+  const local = parsearFechaLocal(valor);
+  if (!local) return null;
+  return new Date(
+    Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()),
+  );
+}
+
+/** Fecha guardada con parsearFechaSinHora → 'AAAA-MM-DD' */
+export function formatearFechaSinHora(fecha: Date): string {
+  return fecha.toISOString().slice(0, 10);
+}
+
+/** Años cumplidos a la fecha de hoy (hora local del servidor, la misma del límite diario) */
+export function calcularEdad(fechaNacimiento: Date, hoy = new Date()): number {
+  const [anio, mes, dia] = formatearFechaLocal(hoy).split("-").map(Number);
+  const mesNacimiento = fechaNacimiento.getUTCMonth() + 1;
+  const yaCumplio =
+    mes > mesNacimiento ||
+    (mes === mesNacimiento && dia >= fechaNacimiento.getUTCDate());
+  return anio - fechaNacimiento.getUTCFullYear() - (yaCumplio ? 0 : 1);
+}
+
 /** Rango listo para Prisma: `gte` inclusivo y `lt` exclusivo (el día siguiente a "hasta"). */
 export interface RangoFechas {
   gte?: Date;

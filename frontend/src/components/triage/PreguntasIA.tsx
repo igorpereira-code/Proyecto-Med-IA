@@ -4,6 +4,16 @@ import { useState } from 'react'
 import { RondaPreguntas } from '@/types'
 import { Bot, ChevronRight } from 'lucide-react'
 import ResumenEntendido from './ResumenEntendido'
+import RespuestaPregunta from './respuestas/RespuestaPregunta'
+import {
+  ValorRespuesta,
+  RESPUESTA_VACIA,
+  RESPUESTA_NO_SE,
+  armarRespuesta,
+  esCerrada,
+} from './respuestas/formato'
+
+const MAX_RONDAS = 3 // mismo límite que el backend (MAX_TRIAGE_ROUNDS)
 
 interface PreguntasIAProps {
   descripcionOriginal: string
@@ -22,13 +32,16 @@ export default function PreguntasIA({
   cargando,
   onResponder,
 }: PreguntasIAProps) {
-  const [respuestas, setRespuestas] = useState<Record<number, string>>({})
+  const [respuestas, setRespuestas] = useState<Record<number, ValorRespuesta>>({})
 
-  const todasRespondidas = ronda.preguntas.every(
-    (p) => respuestas[p.id_pr]?.trim().length > 0
-  )
+  const preguntas = ronda.preguntas.slice().sort((a, b) => a.orden - b.orden)
+  // Mejora 1: cada respuesta se arma como texto según el tipo de la pregunta
+  const textos = preguntas.map((p) => armarRespuesta(p, respuestas[p.id_pr] ?? RESPUESTA_VACIA))
+  const respondidas = textos.filter((t) => t.length > 0).length
+  const todasRespondidas = respondidas === preguntas.length
+  const hayOpciones = preguntas.some((p) => esCerrada(p.tipo))
 
-  function actualizarRespuesta(idPr: number, valor: string) {
+  function actualizarRespuesta(idPr: number, valor: ValorRespuesta) {
     setRespuestas((prev) => ({ ...prev, [idPr]: valor }))
   }
 
@@ -36,9 +49,9 @@ export default function PreguntasIA({
     e.preventDefault()
     if (!todasRespondidas || cargando) return
 
-    const respuestasFormateadas = ronda.preguntas.map((p) => ({
+    const respuestasFormateadas = preguntas.map((p, i) => ({
       id_pr:     p.id_pr,
-      respuesta: respuestas[p.id_pr].trim(),
+      respuesta: textos[i],
     }))
 
     onResponder(respuestasFormateadas)
@@ -64,31 +77,58 @@ export default function PreguntasIA({
           <p className="text-sm text-gray-700">
             Ronda {numeroRonda} — Necesito un poco más de información para orientarte mejor:
           </p>
+          {hayOpciones && (
+            <p className="text-xs text-gray-500 mt-1">
+              Tocá la opción que corresponda. Si no sabés, elegí &quot;{RESPUESTA_NO_SE}&quot;.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Progreso: cuánto falta en esta ronda y cuántas rondas puede haber */}
+      <div>
+        <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
+          <span>
+            Respondiste {respondidas} de {preguntas.length}
+          </span>
+          <span>
+            Ronda {numeroRonda} de {MAX_RONDAS} como máximo
+          </span>
+        </div>
+        <div
+          className="h-1.5 rounded-full bg-gray-100 overflow-hidden"
+          role="progressbar"
+          aria-label="Preguntas respondidas"
+          aria-valuemin={0}
+          aria-valuemax={preguntas.length}
+          aria-valuenow={respondidas}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-all"
+            style={{ width: `${preguntas.length ? (respondidas / preguntas.length) * 100 : 0}%` }}
+          />
         </div>
       </div>
 
       {/* Formulario de preguntas */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {ronda.preguntas
-          .slice()
-          .sort((a, b) => a.orden - b.orden)
-          .map((pregunta, index) => (
-            <div key={pregunta.id_pr}>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                {index + 1}. {pregunta.pregunta}
-              </label>
-              <input
-                type="text"
-                value={respuestas[pregunta.id_pr] ?? ''}
-                onChange={(e) => actualizarRespuesta(pregunta.id_pr, e.target.value)}
-                disabled={cargando}
-                placeholder="Tu respuesta..."
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm
-                           focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-                           disabled:bg-gray-50 disabled:text-gray-400"
-              />
-            </div>
-          ))}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {preguntas.map((pregunta, index) => (
+          <div key={pregunta.id_pr}>
+            <p id={`pregunta-${pregunta.id_pr}`} className="text-sm font-medium text-gray-700 mb-2">
+              {index + 1}. {pregunta.pregunta}
+              {pregunta.tipo === 'opcion_multiple' && (
+                <span className="font-normal text-gray-400"> (podés elegir varias)</span>
+              )}
+            </p>
+            <RespuestaPregunta
+              pregunta={pregunta}
+              valor={respuestas[pregunta.id_pr] ?? RESPUESTA_VACIA}
+              onChange={(valor) => actualizarRespuesta(pregunta.id_pr, valor)}
+              disabled={cargando}
+              idEtiqueta={`pregunta-${pregunta.id_pr}`}
+            />
+          </div>
+        ))}
 
         <button
           type="submit"

@@ -24,10 +24,14 @@ export interface ContadorConsultas {
 }
 
 export const triageService = {
-  async iniciarConsulta(descripcionSintomas: string): Promise<Consulta> {
+  /** La edad es opcional: el paciente con fecha de nacimiento en su perfil no la envía (Mejora 1) */
+  async iniciarConsulta(
+    descripcionSintomas: string,
+    edad?: number,
+  ): Promise<Consulta> {
     const { data } = await apiClient.post<{ data: Consulta }>(
       "/consultas",
-      { descripcion_sintomas: descripcionSintomas },
+      { descripcion_sintomas: descripcionSintomas, edad },
       { timeout: TIMEOUT_TRIAGE_MS },
     );
     return data.data;

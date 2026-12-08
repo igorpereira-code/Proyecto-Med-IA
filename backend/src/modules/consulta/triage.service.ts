@@ -1,4 +1,9 @@
-import { Prisma, NivelUrgencia, TipoDerivacion } from "@prisma/client";
+import {
+  Prisma,
+  NivelUrgencia,
+  TipoDerivacion,
+  TipoPregunta,
+} from "@prisma/client";
 import prisma from "../../config/prisma";
 import { AppError, badRequest } from "../../errors/AppError";
 import {
@@ -11,6 +16,10 @@ import {
   MESES_HISTORIAL_RECIENTE,
   MENSAJE_IDIOMA_NO_SOPORTADO,
   MAX_ESPECIALIDADES_ALTERNATIVAS,
+  RESPUESTA_NO_SE,
+  SEPARADOR_DETALLE_RESPUESTA,
+  SEPARADOR_OPCIONES_RESPUESTA,
+  ESCALA_MAXIMA,
   PREFIJO_CODIGO_HISTORIAL_IA,
 } from "../../constants";
 import { formatearFechaLocal } from "../../shared/fechas";
@@ -18,6 +27,7 @@ import {
   analizarSintomas,
   ErrorIA,
   ConsultaPrevia,
+  PreguntaIA,
   ResultadoAnalisisIA,
   RondaRespondida,
 } from "./ia.service";
@@ -104,7 +114,11 @@ export function conversacionDe(
  * la consulta queda como estaba.
  */
 export async function analizarConversacion(
-  consulta: { id_consulta: number; id_paciente: number | null },
+  consulta: {
+    id_consulta: number;
+    id_paciente: number | null;
+    edad_paciente: number | null; // Mejora 1
+  },
   conversacion: Conversacion,
 ): Promise<Analisis> {
   const [especialidades, historial] = await Promise.all([
@@ -122,6 +136,7 @@ export async function analizarConversacion(
     ...conversacion,
     especialidades: especialidades.map((e) => e.nombre),
     historial: historial.previas,
+    edad: consulta.edad_paciente ?? undefined,
   });
 
   // HU-054: solo español e inglés. El error llega antes de guardar nada,
@@ -278,7 +293,7 @@ async function guardarVeredicto(
 async function crearRonda(
   idConsulta: number,
   numeroRonda: number,
-  preguntas: string[],
+  preguntas: PreguntaIA[],
   resumen: string | undefined,
   cambiosPrevios: OperacionBD[],
 ): Promise<void> {
@@ -290,7 +305,13 @@ async function crearRonda(
         id_consulta: idConsulta,
         numero_ronda: numeroRonda,
         preguntas: {
-          create: preguntas.map((pregunta, i) => ({ pregunta, orden: i + 1 })),
+          // Mejora 1: cada pregunta guarda cómo se responde
+          create: preguntas.map((p, i) => ({
+            pregunta: p.texto,
+            tipo: p.tipo,
+            opciones: p.opciones.length ? p.opciones : undefined,
+            orden: i + 1,
+          })),
         },
       },
     }),
@@ -419,6 +440,54 @@ async function analizarConManejoDeErrores(
 }
 
 // ─── Reglas de negocio auxiliares ─────────────────────────────────────────────
+
+const PATRON_ESCALA = new RegExp(`^(\\d{1,2})/${ESCALA_MAXIMA}$`);
+
+/**
+ * Mejora 1: la respuesta de una pregunta cerrada debe ser una de sus opciones
+ * (o "No estoy seguro/a"), con un detalle opcional después del separador.
+ * Así no se puede enviar cualquier texto saltándose la interfaz.
+ */
+export function validarRespuestaSegunTipo(
+  pregunta: {
+    pregunta: string;
+    tipo: TipoPregunta;
+    opciones: Prisma.JsonValue;
+  },
+  respuesta: string,
+): void {
+  if (pregunta.tipo === "texto") return;
+
+  const [seleccion] = respuesta.split(SEPARADOR_DETALLE_RESPUESTA);
+  if (seleccion === RESPUESTA_NO_SE) return;
+
+  const opciones = Array.isArray(pregunta.opciones)
+    ? pregunta.opciones.filter((o): o is string => typeof o === "string")
+    : [];
+  let valida: boolean;
+  switch (pregunta.tipo) {
+    case "escala": {
+      const nivel = Number(PATRON_ESCALA.exec(seleccion)?.[1]);
+      valida = nivel >= 1 && nivel <= ESCALA_MAXIMA;
+      break;
+    }
+    case "opcion_multiple": {
+      const elegidas = seleccion.split(SEPARADOR_OPCIONES_RESPUESTA);
+      valida =
+        new Set(elegidas).size === elegidas.length &&
+        elegidas.every((o) => opciones.includes(o));
+      break;
+    }
+    default: // si_no y opcion_unica
+      valida = opciones.includes(seleccion);
+  }
+
+  if (!valida) {
+    throw badRequest(
+      `Elige una de las opciones de la pregunta "${pregunta.pregunta}"`,
+    );
+  }
+}
 
 const normalizar = (texto: string) =>
   texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();

@@ -1,11 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { Consulta } from '@/types'
+import { Consulta, PreguntaRespuesta } from '@/types'
 import { CheckCircle2, Pencil, Loader2 } from 'lucide-react'
 import ResumenEntendido from './ResumenEntendido'
-
-const MAX_LONGITUD_RESPUESTA = 500 // mismo límite que el backend
+import RespuestaPregunta from './respuestas/RespuestaPregunta'
+import {
+  ValorRespuesta,
+  RESPUESTA_VACIA,
+  armarRespuesta,
+  leerRespuesta,
+  esCerrada,
+  MAX_LONGITUD_RESPUESTA,
+} from './respuestas/formato'
 
 interface ConfirmarConsultaProps {
   consulta:    Consulta
@@ -18,18 +25,19 @@ interface ConfirmarConsultaProps {
 /** HU-053: el paciente revisa lo que entendió la IA y confirma antes de ver el resultado */
 export default function ConfirmarConsulta({ consulta, cargando, onConfirmar, onEditar }: ConfirmarConsultaProps) {
   const [editando, setEditando] = useState<number | null>(null)
-  const [texto,    setTexto]    = useState('')
+  // Mejora 1: se edita con el mismo control con el que se respondió
+  const [valor,    setValor]    = useState<ValorRespuesta>(RESPUESTA_VACIA)
 
   const sintomas = consulta.sintomas_extraidos ?? []
   const rondas   = consulta.rondas ?? []
 
-  function empezarEdicion(idPr: number, respuesta: string) {
-    setEditando(idPr)
-    setTexto(respuesta)
+  function empezarEdicion(pregunta: PreguntaRespuesta) {
+    setEditando(pregunta.id_pr)
+    setValor(leerRespuesta(pregunta, pregunta.respuesta))
   }
 
-  async function guardarEdicion(idPr: number) {
-    if (await onEditar(idPr, texto.trim())) setEditando(null)
+  async function guardarEdicion(pregunta: PreguntaRespuesta) {
+    if (await onEditar(pregunta.id_pr, armarRespuesta(pregunta, valor))) setEditando(null)
   }
 
   return (
@@ -68,19 +76,29 @@ export default function ConfirmarConsulta({ consulta, cargando, onConfirmar, onE
           <ul className="divide-y divide-gray-100 border border-gray-100 rounded-xl">
             {rondas.flatMap((ronda) => ronda.preguntas).map((p) => (
               <li key={p.id_pr} className="px-4 py-3">
-                <p className="text-sm text-gray-500">{p.pregunta}</p>
+                <p id={`confirmar-pregunta-${p.id_pr}`} className="text-sm text-gray-500">{p.pregunta}</p>
                 {editando === p.id_pr ? (
-                  <div className="mt-2 space-y-2">
-                    <input
-                      type="text"
-                      value={texto}
-                      onChange={(e) => setTexto(e.target.value)}
-                      maxLength={MAX_LONGITUD_RESPUESTA}
-                      disabled={cargando}
-                      aria-label={`Corregir respuesta: ${p.pregunta}`}
-                      className="input-field py-2"
-                      autoFocus
-                    />
+                  <div className="mt-2 space-y-3">
+                    {esCerrada(p.tipo) ? (
+                      <RespuestaPregunta
+                        pregunta={p}
+                        valor={valor}
+                        onChange={setValor}
+                        disabled={cargando}
+                        idEtiqueta={`confirmar-pregunta-${p.id_pr}`}
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={valor.texto}
+                        onChange={(e) => setValor({ seleccion: [], texto: e.target.value })}
+                        maxLength={MAX_LONGITUD_RESPUESTA}
+                        disabled={cargando}
+                        aria-label={`Corregir respuesta: ${p.pregunta}`}
+                        className="input-field py-2"
+                        autoFocus
+                      />
+                    )}
                     <div className="flex gap-2 justify-end">
                       <button
                         type="button"
@@ -93,8 +111,8 @@ export default function ConfirmarConsulta({ consulta, cargando, onConfirmar, onE
                       </button>
                       <button
                         type="button"
-                        onClick={() => guardarEdicion(p.id_pr)}
-                        disabled={cargando || !texto.trim()}
+                        onClick={() => guardarEdicion(p)}
+                        disabled={cargando || !armarRespuesta(p, valor)}
                         className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs"
                       >
                         {cargando && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -107,7 +125,7 @@ export default function ConfirmarConsulta({ consulta, cargando, onConfirmar, onE
                     <p className="text-sm font-medium text-gray-800 break-words min-w-0">{p.respuesta}</p>
                     <button
                       type="button"
-                      onClick={() => empezarEdicion(p.id_pr, p.respuesta)}
+                      onClick={() => empezarEdicion(p)}
                       disabled={cargando || editando !== null}
                       className="flex items-center gap-1 text-xs font-medium text-primary hover:underline flex-shrink-0
                                  disabled:opacity-40 disabled:no-underline"

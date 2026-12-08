@@ -11,6 +11,7 @@ import { signToken } from "../auth/auth.service";
 import { enviarCorreo } from "../../shared/correo";
 import { plantillaCorreo } from "../../shared/plantillaCorreo";
 import { huellaCorreo } from "../../shared/huellaCorreo";
+import { formatearFechaSinHora } from "../../shared/fechas";
 
 const SELECT_PERFIL = {
   id_usuario: true,
@@ -22,6 +23,7 @@ const SELECT_PERFIL = {
   created_at: true,
   recibir_correos: true,
   doble_factor: true,
+  paciente: { select: { fecha_nacimiento: true } }, // Mejora 1
 } as const;
 
 export interface CambiosPerfil {
@@ -30,6 +32,19 @@ export interface CambiosPerfil {
   contrasena?: string;
   contrasenaActual?: string;
   recibirCorreos?: boolean;
+  fechaNacimiento?: Date | null; // Mejora 1: null la quita
+}
+
+/** Mejora 1: la fecha de nacimiento vive en Paciente; el perfil la expone como 'AAAA-MM-DD' */
+function conFechaNacimiento<
+  T extends { paciente: { fecha_nacimiento: Date | null } | null },
+>({ paciente, ...usuario }: T) {
+  return {
+    ...usuario,
+    fecha_nacimiento: paciente?.fecha_nacimiento
+      ? formatearFechaSinHora(paciente.fecha_nacimiento)
+      : null,
+  };
 }
 
 export async function obtenerPerfil(idUsuario: number) {
@@ -38,7 +53,7 @@ export async function obtenerPerfil(idUsuario: number) {
     select: SELECT_PERFIL,
   });
   if (!usuario) throw notFound("Usuario");
-  return usuario;
+  return conFechaNacimiento(usuario);
 }
 
 /** Aviso por correo de un cambio de seguridad en la cuenta (enviarCorreo nunca lanza error). */
@@ -83,11 +98,21 @@ export async function actualizarPerfil(
     password_hash?: string;
     recibir_correos?: boolean;
     token_version?: { increment: number };
+    paciente?: { update: { fecha_nacimiento: Date | null } };
   } = {};
 
   if (cambios.nombre !== undefined) datos.nombre = cambios.nombre;
   if (cambios.recibirCorreos !== undefined)
     datos.recibir_correos = cambios.recibirCorreos;
+  if (cambios.fechaNacimiento !== undefined) {
+    // Mejora 1: la IA la usa para orientar mejor (por ejemplo, Pediatría)
+    if (usuario.rol !== "paciente") {
+      throw badRequest("Solo los pacientes registran su fecha de nacimiento");
+    }
+    datos.paciente = {
+      update: { fecha_nacimiento: cambios.fechaNacimiento },
+    };
+  }
 
   const cambiaCorreo =
     cambios.correo !== undefined && cambios.correo !== usuario.correo;
@@ -130,7 +155,8 @@ export async function actualizarPerfil(
     data: datos,
     select: { ...SELECT_PERFIL, token_version: true },
   });
-  const { token_version, ...perfil } = actualizado;
+  const { token_version, ...resto } = actualizado;
+  const perfil = conFechaNacimiento(resto);
 
   if (cambiaCorreo) {
     void avisarCambio(
