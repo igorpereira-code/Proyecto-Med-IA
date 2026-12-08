@@ -5,26 +5,59 @@ import { ESPECIALIDAD_POR_DEFECTO } from "../../constants";
 //   [complejo]    → caso complejo (RN-002)
 //   [sin_fin]     → siempre pide preguntas (para probar el límite de rondas)
 //   [otro_idioma] → idioma no soportado (HU-054)
+//   [sin_relacion] → no relaciona con consultas anteriores (Mejora 3)
 const MARCA_COMPLEJO = "[complejo]";
+const MARCA_SIN_RELACION = "[sin_relacion]";
 const MARCA_SIN_FIN = "[sin_fin]";
 const MARCA_OTRO_IDIOMA = "[otro_idioma]";
 
 const EDAD_PEDIATRIA_SIMULADO = 14; // la misma regla que el prompt real
 
-const PALABRAS_ALARMA = ["pecho", "respirar", "desmay", "convuls", "sangrado", "chest", "breath"];
+const PALABRAS_ALARMA = [
+  "pecho",
+  "respirar",
+  "desmay",
+  "convuls",
+  "sangrado",
+  "chest",
+  "breath",
+];
 
 // HU-013 CA-1: sin "desde cuándo" la descripción se considera ambigua
-const PATRON_DURACION = /\b(hace|desde|ayer|hoy|d[ií]as?|semanas?|meses|horas?|since|ago|days?|weeks?|yesterday|today)\b/;
-const PATRON_INGLES = /\b(i|my|have|has|pain|since|feel|hurts?|the|and|days?)\b/g;
+const PATRON_DURACION =
+  /\b(hace|desde|ayer|hoy|d[ií]as?|semanas?|meses|horas?|since|ago|days?|weeks?|yesterday|today)\b/;
+const PATRON_INGLES =
+  /\b(i|my|have|has|pain|since|feel|hurts?|the|and|days?)\b/g;
 
 const MAPA_ESPECIALIDADES: { palabras: string[]; especialidad: string }[] = [
-  { palabras: ["cabeza", "mareo", "head", "dizzy"], especialidad: "Neurología" },
-  { palabras: ["pecho", "corazón", "palpita", "chest", "heart"], especialidad: "Cardiología" },
-  { palabras: ["estómago", "barriga", "diarrea", "stomach"], especialidad: "Gastroenterología" },
-  { palabras: ["rodilla", "hueso", "espalda", "knee", "back"], especialidad: "Traumatología" },
-  { palabras: ["piel", "granos", "mancha", "skin", "rash"], especialidad: "Dermatología" },
-  { palabras: ["ojo", "vista", "borroso", "eye", "blurry"], especialidad: "Oftalmología" },
-  { palabras: ["oído", "garganta", "nariz", "ear", "throat"], especialidad: "Otorrinolaringología" },
+  {
+    palabras: ["cabeza", "mareo", "head", "dizzy"],
+    especialidad: "Neurología",
+  },
+  {
+    palabras: ["pecho", "corazón", "palpita", "chest", "heart"],
+    especialidad: "Cardiología",
+  },
+  {
+    palabras: ["estómago", "barriga", "diarrea", "stomach"],
+    especialidad: "Gastroenterología",
+  },
+  {
+    palabras: ["rodilla", "hueso", "espalda", "knee", "back"],
+    especialidad: "Traumatología",
+  },
+  {
+    palabras: ["piel", "granos", "mancha", "skin", "rash"],
+    especialidad: "Dermatología",
+  },
+  {
+    palabras: ["ojo", "vista", "borroso", "eye", "blurry"],
+    especialidad: "Oftalmología",
+  },
+  {
+    palabras: ["oído", "garganta", "nariz", "ear", "throat"],
+    especialidad: "Otorrinolaringología",
+  },
 ];
 
 // Mejora 1: una pregunta de cada tipo, para probar todos los controles de respuesta
@@ -87,12 +120,39 @@ function detectarIdioma(texto: string): "es" | "en" | "otro" {
 }
 
 /** Especialidades del catálogo que coinciden con el texto, en el orden del mapa */
-function especialidadesMencionadas(texto: string, catalogo: string[]): string[] {
+function especialidadesMencionadas(
+  texto: string,
+  catalogo: string[],
+): string[] {
   return MAPA_ESPECIALIDADES.filter(
     (m) =>
       catalogo.includes(m.especialidad) &&
       m.palabras.some((p) => texto.includes(p)),
   ).map((m) => m.especialidad);
+}
+
+/**
+ * Mejora 3: imita a la IA relacionando la consulta con la anterior más reciente
+ * de la misma especialidad (si hay historial y no se pidió [sin_relacion]).
+ */
+function relacionSimulada(
+  entrada: EntradaAnalisis,
+  especialidad: string,
+  texto: string,
+  idioma: "es" | "en" | "otro",
+) {
+  if (texto.includes(MARCA_SIN_RELACION)) return null;
+  const anterior = entrada.historial?.find(
+    (c) => c.especialidad === especialidad,
+  );
+  if (!anterior) return null;
+  return {
+    codigo: anterior.codigo,
+    explicacion:
+      idioma === "en"
+        ? `(Simulated) You already consulted for something similar on ${anterior.fecha} (${anterior.especialidad}).`
+        : `(Simulado) Ya consultaste por algo parecido el ${anterior.fecha} (${anterior.especialidad}).`,
+  };
 }
 
 export function generarRespuestaSimulada(entrada: EntradaAnalisis): unknown {
@@ -162,5 +222,6 @@ export function generarRespuestaSimulada(entrada: EntradaAnalisis): unknown {
       especialidad: nombre,
       correspondencia: i === 0 ? "alta" : "media",
     })),
+    consultaRelacionada: relacionSimulada(entrada, especialidad, texto, idioma),
   };
 }

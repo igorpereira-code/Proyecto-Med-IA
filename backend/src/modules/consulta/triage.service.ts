@@ -20,6 +20,7 @@ import {
   SEPARADOR_DETALLE_RESPUESTA,
   SEPARADOR_OPCIONES_RESPUESTA,
   ESCALA_MAXIMA,
+  PREFIJO_CODIGO_HISTORIAL_IA,
 } from "../../constants";
 import { formatearFechaLocal } from "../../shared/fechas";
 import {
@@ -38,7 +39,14 @@ import {
 
 type EspecialidadCatalogo = { id_especialidad: number; nombre: string };
 type SintomaIA = ResultadoAnalisisIA["sintomas"][number];
-type AlternativaIA = { especialidad: string; correspondencia: "alta" | "media" };
+type ResultadoVeredictoIA = Extract<
+  ResultadoAnalisisIA,
+  { suficienteInformacion: true }
+>;
+type AlternativaIA = {
+  especialidad: string;
+  correspondencia: "alta" | "media";
+};
 
 /** HU-057: lo que se guarda en Consulta.especialidades_alternativas */
 export type EspecialidadAlternativa = {
@@ -56,6 +64,13 @@ export interface Conversacion {
 export interface Analisis {
   resultado: ResultadoAnalisisIA;
   especialidades: EspecialidadCatalogo[];
+  codigosHistorial: Map<string, number>; // Mejora 3: 'C1' → id_consulta real
+}
+
+/** Mejora 3: consulta anterior relacionada, ya traducida a su id real */
+interface Relacion {
+  idConsulta: number;
+  explicacion: string;
 }
 
 interface DatosVeredicto {
@@ -64,6 +79,7 @@ interface DatosVeredicto {
   motivo: string;
   sintomas: SintomaIA[];
   alternativas: EspecialidadAlternativa[];
+  relacion: Relacion | null;
 }
 
 // HU-055: el resumen se guarda como texto legible, una frase tras otra
@@ -113,21 +129,22 @@ export async function analizarConversacion(
     // HU-014 / HU-056: los anónimos no tienen historial
     consulta.id_paciente
       ? obtenerHistorialParaIA(consulta.id_paciente, consulta.id_consulta)
-      : Promise.resolve([]),
+      : Promise.resolve({ previas: [], codigos: new Map<string, number>() }),
   ]);
 
   const resultado = await analizarConManejoDeErrores({
     ...conversacion,
     especialidades: especialidades.map((e) => e.nombre),
-    historial,
+    historial: historial.previas,
     edad: consulta.edad_paciente ?? undefined,
   });
 
   // HU-054: solo español e inglés. El error llega antes de guardar nada,
   // así la consulta no se descuenta del límite diario.
-  if (resultado.idioma === "otro") throw badRequest(MENSAJE_IDIOMA_NO_SOPORTADO);
+  if (resultado.idioma === "otro")
+    throw badRequest(MENSAJE_IDIOMA_NO_SOPORTADO);
 
-  return { resultado, especialidades };
+  return { resultado, especialidades, codigosHistorial: historial.codigos };
 }
 
 /**
@@ -138,7 +155,7 @@ export async function analizarConversacion(
 export async function aplicarAnalisis(
   idConsulta: number,
   rondasRespondidas: number,
-  { resultado, especialidades }: Analisis,
+  { resultado, especialidades, codigosHistorial }: Analisis,
   cambiosPrevios: OperacionBD[] = [],
 ): Promise<boolean> {
   const resumen = resultado.resumenSintomas.length
@@ -146,7 +163,10 @@ export async function aplicarAnalisis(
     : undefined;
 
   if (resultado.suficienteInformacion) {
-    const especialidad = buscarEspecialidad(resultado.especialidad, especialidades);
+    const especialidad = buscarEspecialidad(
+      resultado.especialidad,
+      especialidades,
+    );
     return guardarVeredicto(
       idConsulta,
       {
@@ -158,6 +178,10 @@ export async function aplicarAnalisis(
           resultado.especialidadesAlternativas,
           especialidad,
           especialidades,
+        ),
+        relacion: resolverRelacion(
+          resultado.consultaRelacionada,
+          codigosHistorial,
         ),
       },
       resumen,
@@ -175,6 +199,7 @@ export async function aplicarAnalisis(
         motivo: MOTIVO_CASO_COMPLEJO,
         sintomas: resultado.sintomas,
         alternativas: [],
+        relacion: null,
       },
       resumen,
       cambiosPrevios,
@@ -196,7 +221,10 @@ export function borrarRondasDesde(
   idConsulta: number,
   numeroRonda: number,
 ): OperacionBD[] {
-  const rondas = { id_consulta: idConsulta, numero_ronda: { gte: numeroRonda } };
+  const rondas = {
+    id_consulta: idConsulta,
+    numero_ronda: { gte: numeroRonda },
+  };
   return [
     prisma.preguntaRespuesta.deleteMany({ where: { ronda: rondas } }),
     prisma.rondaPreguntas.deleteMany({ where: rondas }),
@@ -219,7 +247,9 @@ async function guardarVeredicto(
   resumen: string | undefined,
   cambiosPrevios: OperacionBD[],
 ): Promise<boolean> {
-  const medicos = await buscarMedicosSugeridos(datos.especialidad.id_especialidad);
+  const medicos = await buscarMedicosSugeridos(
+    datos.especialidad.id_especialidad,
+  );
 
   // HU-053: el paciente confirma antes de ver el resultado. Una emergencia
   // no espera: se muestra de inmediato.
@@ -243,10 +273,16 @@ async function guardarVeredicto(
       data: {
         id_especialidad_sugerida: datos.especialidad.id_especialidad,
         nivel_urgencia: datos.nivelUrgencia,
-        tipo_derivacion: calcularTipoDerivacion(datos.nivelUrgencia, datos.especialidad),
+        tipo_derivacion: calcularTipoDerivacion(
+          datos.nivelUrgencia,
+          datos.especialidad,
+        ),
         motivo_derivacion: datos.motivo,
         especialidades_alternativas: datos.alternativas,
         resumen_sintomas: resumen,
+        // Mejora 3: cada análisis decide de nuevo (null borra una relación anterior)
+        id_consulta_relacionada: datos.relacion?.idConsulta ?? null,
+        explicacion_relacion: datos.relacion?.explicacion ?? null,
         estado: esEmergencia ? "completada" : "esperando_confirmacion",
       },
     }),
@@ -288,6 +324,8 @@ async function crearRonda(
         motivo_derivacion: null,
         especialidades_alternativas: Prisma.DbNull,
         resumen_sintomas: resumen,
+        id_consulta_relacionada: null, // Mejora 3: sin veredicto no hay relación
+        explicacion_relacion: null,
         estado: "esperando_respuestas",
       },
     }),
@@ -313,11 +351,16 @@ async function buscarMedicosSugeridos(idEspecialidad: number) {
 
 // ─── IA ───────────────────────────────────────────────────────────────────────
 
-/** Últimas consultas completadas del paciente, resumidas para la IA (sin la actual ni las ocultas). */
+/**
+ * Últimas consultas completadas del paciente, resumidas para la IA (sin la actual ni las ocultas).
+ * Mejora 3: cada una lleva un código (C1 = la más reciente) y se devuelve el mapa
+ * código → id real. La IA nunca ve los id, y solo puede señalar consultas de esta lista:
+ * así no puede relacionar una consulta de otro paciente.
+ */
 async function obtenerHistorialParaIA(
   idPaciente: number,
   idConsultaActual: number,
-): Promise<ConsultaPrevia[]> {
+): Promise<{ previas: ConsultaPrevia[]; codigos: Map<string, number> }> {
   const anteriores = await prisma.consulta.findMany({
     where: {
       id_paciente: idPaciente,
@@ -325,11 +368,13 @@ async function obtenerHistorialParaIA(
       oculta_paciente: false, // HU-065 CA-4
       id_consulta: { not: idConsultaActual },
     },
-    orderBy: { fecha_consulta: "desc" },
+    orderBy: [{ fecha_consulta: "desc" }, { id_consulta: "desc" }],
     take: MAX_CONSULTAS_HISTORIAL_IA,
     select: {
+      id_consulta: true,
       fecha_consulta: true,
       nivel_urgencia: true,
+      resumen_sintomas: true,
       especialidad_sugerida: { select: { nombre: true } },
     },
   });
@@ -337,12 +382,37 @@ async function obtenerHistorialParaIA(
   const limiteReciente = new Date();
   limiteReciente.setMonth(limiteReciente.getMonth() - MESES_HISTORIAL_RECIENTE);
 
-  return anteriores.map((c) => ({
-    fecha: formatearFechaLocal(c.fecha_consulta),
-    especialidad: c.especialidad_sugerida?.nombre ?? "sin especialidad",
-    nivelUrgencia: c.nivel_urgencia ?? "no indicada",
-    antigua: c.fecha_consulta < limiteReciente,
-  }));
+  const codigos = new Map<string, number>();
+  const previas = anteriores.map((c, i) => {
+    const codigo = `${PREFIJO_CODIGO_HISTORIAL_IA}${i + 1}`;
+    codigos.set(codigo, c.id_consulta);
+    return {
+      codigo,
+      fecha: formatearFechaLocal(c.fecha_consulta),
+      especialidad: c.especialidad_sugerida?.nombre ?? "sin especialidad",
+      nivelUrgencia: c.nivel_urgencia ?? "no indicada",
+      resumen: c.resumen_sintomas,
+      antigua: c.fecha_consulta < limiteReciente,
+    };
+  });
+
+  return { previas, codigos };
+}
+
+/** Mejora 3: traduce el código que devolvió la IA (C1…C5) al id real; si no existe, sin relación */
+function resolverRelacion(
+  relacionIA: ResultadoVeredictoIA["consultaRelacionada"],
+  codigos: Map<string, number>,
+): Relacion | null {
+  if (!relacionIA) return null;
+  const idConsulta = codigos.get(relacionIA.codigo);
+  if (!idConsulta) {
+    console.warn(
+      `[Triage] La IA relacionó un código inexistente: "${relacionIA.codigo}". Se ignora.`,
+    );
+    return null;
+  }
+  return { idConsulta, explicacion: relacionIA.explicacion };
 }
 
 // try/catch necesario: el SDK de la IA lanza sus propios errores y aquí se
@@ -420,11 +490,7 @@ export function validarRespuestaSegunTipo(
 }
 
 const normalizar = (texto: string) =>
-  texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .toLowerCase();
+  texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
 function buscarEnCatalogo(
   nombre: string,
@@ -460,7 +526,10 @@ function resolverAlternativas(
     const especialidad = buscarEnCatalogo(alternativa.especialidad, catalogo);
     if (!especialidad || usadas.has(especialidad.id_especialidad)) continue;
     usadas.add(especialidad.id_especialidad);
-    resultado.push({ ...especialidad, correspondencia: alternativa.correspondencia });
+    resultado.push({
+      ...especialidad,
+      correspondencia: alternativa.correspondencia,
+    });
   }
   return resultado.slice(0, MAX_ESPECIALIDADES_ALTERNATIVAS);
 }
@@ -484,7 +553,8 @@ function calcularTipoDerivacion(
   especialidad: EspecialidadCatalogo,
 ): TipoDerivacion {
   if (nivel === "emergencia") return "emergencia";
-  return normalizar(especialidad.nombre) === normalizar(ESPECIALIDAD_POR_DEFECTO)
+  return normalizar(especialidad.nombre) ===
+    normalizar(ESPECIALIDAD_POR_DEFECTO)
     ? "medicina_general"
     : "especialista";
 }

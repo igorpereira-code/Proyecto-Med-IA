@@ -1,5 +1,6 @@
 import { Prisma, NivelUrgencia, EstadoConsulta } from "@prisma/client";
 import prisma from "../../config/prisma";
+import { SELECT_CONSULTA_VINCULADA } from "../consulta/consulta.service";
 import { badRequest, notFound } from "../../errors/AppError";
 import {
   getTodayRange,
@@ -226,6 +227,12 @@ const INCLUDE_CONSULTA_LISTA = {
 /** Todo lo que el admin necesita para auditar una consulta (HU-026 CA-1) */
 const INCLUDE_CONSULTA_DETALLE = {
   ...INCLUDE_CONSULTA_LISTA,
+  // Mejora 3: el admin ve el vínculo completo, también con consultas que el paciente ocultó
+  consulta_relacionada: { select: SELECT_CONSULTA_VINCULADA },
+  consultas_posteriores: {
+    orderBy: { fecha_consulta: "asc" },
+    select: SELECT_CONSULTA_VINCULADA,
+  },
   sintomas_extraidos: { orderBy: { relevancia: "desc" } },
   rondas: {
     orderBy: { numero_ronda: "asc" },
@@ -506,7 +513,9 @@ export async function getEstadisticasPeriodo(fecha: RangoFechas) {
       cantidad: g._count._all,
       porcentaje: porcentaje(g._count._all, totalConResultado),
     }))
-    .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
+    .sort(
+      (a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre),
+    );
 
   return {
     total,

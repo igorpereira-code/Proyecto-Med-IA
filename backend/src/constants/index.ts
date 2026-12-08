@@ -59,7 +59,10 @@ export const MIN_LONGITUD_PASSWORD = 8;
 export const DIAS_GRAFICO_CONSULTAS = 7;
 
 // Consultas completadas anteriores que se envían a la IA como contexto (HU-014, HU-056)
-export const MAX_CONSULTAS_HISTORIAL_IA = 3;
+export const MAX_CONSULTAS_HISTORIAL_IA = 5; // Mejora 3: antes 3
+export const PREFIJO_CODIGO_HISTORIAL_IA = "C"; // la IA ve C1…C5, nunca los id reales
+export const MIN_LONGITUD_EXPLICACION_RELACION = 10;
+export const MAX_LONGITUD_EXPLICACION_RELACION = 300;
 export const MESES_HISTORIAL_RECIENTE = 6; // las más antiguas pesan menos para la IA (HU-014 CA-3)
 
 // ─── Médicos y especialidades ─────────────────────────────────────────────────
@@ -97,3 +100,13 @@ export const MENSAJE_CUENTA_ELIMINADA =
 export const CODIGO_CUENTA_DESACTIVADA = "CUENTA_DESACTIVADA";
 export const MENSAJE_CUENTA_DESACTIVADA =
   "Tu cuenta fue deshabilitada por un administrador. Comunícate con el administrador para reactivarla.";
+
+// ─── Historial del paciente (Mejora 3) ────────────────────────────────────────
+export const CONSULTAS_HISTORIAL_POR_PAGINA = 10;
+export const MAX_CONSULTAS_HISTORIAL_POR_PAGINA = 50;
+export const MAX_CONSULTAS_HISTORIAL_EXPORTACION = 500;
+export const MESES_RESUMEN_URGENCIAS = 6; // gráfico "urgencias por mes" de Mi resumen
+export const DIAS_VENTANA_RECURRENCIA = 90; // aviso: misma especialidad varias veces en este período
+export const MIN_CONSULTAS_RECURRENCIA = 3;
+
+export const MAX_LONGITUD_RESUMEN_HISTORIAL_IA = 200; // resumen de cada consulta anterior en el mensaje

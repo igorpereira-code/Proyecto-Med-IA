@@ -21,6 +21,9 @@ import {
   ESCALA_MAXIMA,
   SEPARADOR_DETALLE_RESPUESTA,
   SEPARADOR_OPCIONES_RESPUESTA,
+  MIN_LONGITUD_EXPLICACION_RELACION,
+  MAX_LONGITUD_EXPLICACION_RELACION,
+  MAX_LONGITUD_RESUMEN_HISTORIAL_IA,
 } from "../../constants";
 import { generarRespuestaSimulada } from "./ia.simulado";
 
@@ -38,9 +41,11 @@ export interface RondaRespondida {
 
 /** Resumen de una consulta anterior: sin los síntomas, solo lo necesario como contexto */
 export interface ConsultaPrevia {
+  codigo: string; // Mejora 3: 'C1' = la más reciente. La IA lo usa para señalar una relación
   fecha: string; // 'YYYY-MM-DD'
   especialidad: string;
   nivelUrgencia: string;
+  resumen: string | null; // Mejora 3: lo que la IA entendió en esa consulta
   antigua: boolean; // más de 6 meses: pesa menos (HU-014 CA-3, HU-056 CA-3)
 }
 
@@ -178,6 +183,19 @@ const PreguntaSchema = z
     ),
   ])
   .transform(normalizarPregunta);
+// Mejora 3: consulta anterior que la IA relaciona con la actual (por su código C1…C5).
+// Es opcional: si falta o viene mal, se toma como "sin relación" y el veredicto sigue valiendo.
+const ConsultaRelacionadaSchema = z
+  .object({
+    codigo: z.string().trim().toUpperCase(),
+    explicacion: z
+      .string()
+      .trim()
+      .min(MIN_LONGITUD_EXPLICACION_RELACION)
+      .transform((e) => e.slice(0, MAX_LONGITUD_EXPLICACION_RELACION)),
+  })
+  .nullable()
+  .catch(null);
 
 const RespuestaPreguntasSchema = z
   .object({
@@ -209,6 +227,7 @@ const RespuestaVeredictoSchema = z.object({
   nivelUrgencia: z.enum(["bajo", "medio", "alto", "emergencia"]),
   motivoDerivacion: z.string().trim().min(10),
   especialidadesAlternativas: z.array(AlternativaSchema).catch([]),
+  consultaRelacionada: ConsultaRelacionadaSchema,
 });
 
 const RespuestaIASchema = z.union([
@@ -317,14 +336,20 @@ function formatoPreguntas(): string {
 {"suficienteInformacion": false, "casoComplejo": false, "idioma": "es|en|otro", "resumenSintomas": ["..."], "preguntasSeguimiento": [{"texto": "...", "tipo": "si_no|opcion_unica|opcion_multiple|escala|texto", "opciones": ["..."]}], "sintomas": [...]}`;
 }
 
-/** Cómo usar las consultas anteriores del paciente (HU-014, HU-056) */
+/** Cómo usar las consultas anteriores del paciente (HU-014, HU-056) y relacionarlas (Mejora 3) */
 function seccionHistorial(): string {
   return `HISTORIAL DEL PACIENTE (si se incluye):
-- Son sus consultas anteriores en Med-IA: fecha, especialidad sugerida y urgencia. Úsalo solo como contexto.
+- Son sus consultas anteriores completadas en Med-IA, de la más reciente (C1) a la más antigua: código, fecha, especialidad sugerida, urgencia y un resumen de lo que tenía. Úsalo solo como contexto.
 - Puede ayudarte a notar síntomas que se repiten, pero la especialidad y la urgencia se deciden por los síntomas ACTUALES.
 - Las marcadas "(hace más de 6 meses)" pesan menos: tenlas en cuenta solo si el problema se repite con claridad.
-- Si los síntomas actuales podrían relacionarse con una consulta anterior, menciónalo en una frase dentro de "motivoDerivacion" (por ejemplo: "Ya consultaste por algo parecido el 2026-05-10."), sin diagnosticar.
-- No asumas que el problema actual es el mismo de antes ni preguntes por consultas anteriores.`;
+- No asumas que el problema actual es el mismo de antes ni preguntes por consultas anteriores.
+
+CONSULTA RELACIONADA (solo al dar el veredicto):
+- Si lo que siente ahora parece el mismo problema o su continuación (misma zona, mismas molestias, que vuelven o empeoran) que UNA consulta anterior, indica "consultaRelacionada": {"codigo": "...", "explicacion": "..."} con el código de esa consulta (por ejemplo "C2"). Si varias encajan, elige la más reciente.
+- Que coincida solo la especialidad NO basta: tienen que parecerse las molestias.
+- "explicacion": 1 frase simple, dirigida al paciente, que diga qué se parece y cuándo fue (por ejemplo: "Ya consultaste por dolor de estómago con náuseas el 2026-11-20."). Sin diagnósticos.
+- No repitas esa relación en "motivoDerivacion": se muestra aparte.
+- Si no hay historial, nada se relaciona o tienes dudas, "consultaRelacionada": null. Usa SOLO códigos que aparezcan en el historial.`;
 }
 
 /** Cuándo dar el veredicto, especialidad y urgencia */
@@ -353,14 +378,14 @@ NIVELES DE URGENCIA:
 
 function formatoVeredicto(): string {
   return `Si hay información suficiente:
-{"suficienteInformacion": true, "idioma": "es|en|otro", "resumenSintomas": ["..."], "sintomas": [...], "especialidad": "...", "nivelUrgencia": "bajo|medio|alto|emergencia", "motivoDerivacion": "...", "especialidadesAlternativas": [{"especialidad": "...", "correspondencia": "alta|media"}]}`;
+{"suficienteInformacion": true, "idioma": "es|en|otro", "resumenSintomas": ["..."], "sintomas": [...], "especialidad": "...", "nivelUrgencia": "bajo|medio|alto|emergencia", "motivoDerivacion": "...", "especialidadesAlternativas": [{"especialidad": "...", "correspondencia": "alta|media"}], "consultaRelacionada": {"codigo": "C1", "explicacion": "..."} o null}`;
 }
 
 /** Idioma, resumen, caso complejo y prohibiciones: valen para preguntas y veredicto */
 function seccionReglasComunes(): string {
   return `IDIOMA:
 - "idioma": "es" si el paciente escribe en español, "en" si escribe en inglés. Si mezcla ambos, el que predomina. Si escribe en otro idioma, "otro". Si no puedes saberlo, "es".
-- Escribe las preguntas, las opciones, el resumen y el motivo en ese idioma. Los nombres de especialidad van SIEMPRE exactamente como en el catálogo.
+- Escribe las preguntas, las opciones, el resumen, el motivo y la explicación de la consulta relacionada en ese idioma. Los nombres de especialidad van SIEMPRE exactamente como en el catálogo.
 
 RESUMEN:
 - "resumenSintomas": hasta ${MAX_ITEMS_RESUMEN} frases cortas con lo que entendiste, en lenguaje simple (por ejemplo ["dolor de cabeza fuerte", "desde hace 3 días", "náuseas"]). Sin diagnósticos.
@@ -382,11 +407,15 @@ function construirMensajeUsuario(entrada: EntradaAnalisis): string {
   }
 
   if (entrada.historial?.length) {
+    // Mejora 3: cada consulta con su código (para "consultaRelacionada") y lo que tenía
     const lineas = entrada.historial
-      .map(
-        (c) =>
-          `- ${c.fecha}: ${c.especialidad}, urgencia ${c.nivelUrgencia}${c.antigua ? " (hace más de 6 meses)" : ""}`,
-      )
+      .map((c) => {
+        const resumen = c.resumen
+          ? `. Tenía: ${c.resumen.slice(0, MAX_LONGITUD_RESUMEN_HISTORIAL_IA)}`
+          : "";
+        const antigua = c.antigua ? " (hace más de 6 meses)" : "";
+        return `- ${c.codigo} · ${c.fecha}: ${c.especialidad}, urgencia ${c.nivelUrgencia}${resumen}${antigua}`;
+      })
       .join("\n");
     texto += `Consultas anteriores del paciente (de la más reciente a la más antigua):\n${lineas}\n\n`;
   }

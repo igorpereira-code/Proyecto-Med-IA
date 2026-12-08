@@ -1,5 +1,12 @@
 import apiClient from "@/lib/apiClient";
-import { Consulta, Medico } from "@/types";
+import {
+  Consulta,
+  Medico,
+  FiltrosHistorialApi,
+  HistorialPaginado,
+  HistorialExportado,
+  ResumenHistorial,
+} from "@/types";
 
 // Las peticiones que llaman a la IA tardan más que el resto:
 // el backend puede esperar hasta ~60 s, así que el frontend espera un poco más.
@@ -97,16 +104,42 @@ export const triageService = {
   },
 
   /** HU-057: médicos disponibles de una especialidad alternativa (público) */
-  async obtenerMedicosDeEspecialidad(idEspecialidad: number): Promise<Medico[]> {
+  async obtenerMedicosDeEspecialidad(
+    idEspecialidad: number,
+  ): Promise<Medico[]> {
     const { data } = await apiClient.get<{ data: Medico[] }>(
       `/medicos/especialidad/${idEspecialidad}`,
     );
     return data.data;
   },
 
-  async obtenerHistorial(): Promise<Consulta[]> {
-    const { data } = await apiClient.get<{ data: Consulta[] }>(
+  /** Mejora 3: una página del historial, filtrada en el servidor ('' = sin filtro) */
+  async obtenerHistorial(
+    filtros: FiltrosHistorialApi,
+    pagina: number,
+  ): Promise<HistorialPaginado> {
+    const { data } = await apiClient.get<{ data: HistorialPaginado }>(
       "/consultas/historial",
+      { params: { ...filtros, pagina } },
+    );
+    return data.data;
+  },
+
+  /** Mejora 3: todas las consultas filtradas (con tope), para el PDF de la lista */
+  async exportarHistorial(
+    filtros: FiltrosHistorialApi,
+  ): Promise<HistorialExportado> {
+    const { data } = await apiClient.get<{ data: HistorialExportado }>(
+      "/consultas/historial/exportar",
+      { params: filtros },
+    );
+    return data.data;
+  },
+
+  /** Mejora 3: "Mi resumen" (totales, especialidades, urgencias, recurrencia) */
+  async obtenerResumen(): Promise<ResumenHistorial> {
+    const { data } = await apiClient.get<{ data: ResumenHistorial }>(
+      "/consultas/historial/resumen",
     );
     return data.data;
   },
