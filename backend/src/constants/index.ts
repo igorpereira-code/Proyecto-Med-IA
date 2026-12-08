@@ -47,7 +47,10 @@ export const MIN_LONGITUD_PASSWORD = 8;
 export const DIAS_GRAFICO_CONSULTAS = 7;
 
 // Consultas completadas anteriores que se envían a la IA como contexto (HU-014, HU-056)
-export const MAX_CONSULTAS_HISTORIAL_IA = 3;
+export const MAX_CONSULTAS_HISTORIAL_IA = 5; // Mejora 3: antes 3
+export const PREFIJO_CODIGO_HISTORIAL_IA = "C"; // la IA ve C1…C5, nunca los id reales
+export const MIN_LONGITUD_EXPLICACION_RELACION = 10;
+export const MAX_LONGITUD_EXPLICACION_RELACION = 300;
 export const MESES_HISTORIAL_RECIENTE = 6; // las más antiguas pesan menos para la IA (HU-014 CA-3)
 
 // ─── Médicos y especialidades ─────────────────────────────────────────────────

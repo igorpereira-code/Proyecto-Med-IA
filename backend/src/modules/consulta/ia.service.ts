@@ -13,6 +13,8 @@ import {
   IA_SIMULADO_LATENCIA_MS,
   MAX_ESPECIALIDADES_ALTERNATIVAS,
   MAX_ITEMS_RESUMEN,
+  MIN_LONGITUD_EXPLICACION_RELACION,
+  MAX_LONGITUD_EXPLICACION_RELACION,
 } from "../../constants";
 import { generarRespuestaSimulada } from "./ia.simulado";
 
@@ -30,9 +32,11 @@ export interface RondaRespondida {
 
 /** Resumen de una consulta anterior: sin los síntomas, solo lo necesario como contexto */
 export interface ConsultaPrevia {
+  codigo: string; // Mejora 3: 'C1' = la más reciente. La IA lo usa para señalar una relación
   fecha: string; // 'YYYY-MM-DD'
   especialidad: string;
   nivelUrgencia: string;
+  resumen: string | null; // Mejora 3: lo que la IA entendió en esa consulta
   antigua: boolean; // más de 6 meses: pesa menos (HU-014 CA-3, HU-056 CA-3)
 }
 
@@ -70,6 +74,20 @@ const AlternativaSchema = z.object({
   correspondencia: z.enum(["alta", "media"]).catch("media"),
 });
 
+// Mejora 3: consulta anterior que la IA relaciona con la actual (por su código C1…C5).
+// Es opcional: si falta o viene mal, se toma como "sin relación" y el veredicto sigue valiendo.
+const ConsultaRelacionadaSchema = z
+  .object({
+    codigo: z.string().trim().toUpperCase(),
+    explicacion: z
+      .string()
+      .trim()
+      .min(MIN_LONGITUD_EXPLICACION_RELACION)
+      .transform((e) => e.slice(0, MAX_LONGITUD_EXPLICACION_RELACION)),
+  })
+  .nullable()
+  .catch(null);
+
 const RespuestaPreguntasSchema = z
   .object({
     suficienteInformacion: z.literal(false),
@@ -100,6 +118,7 @@ const RespuestaVeredictoSchema = z.object({
   nivelUrgencia: z.enum(["bajo", "medio", "alto", "emergencia"]),
   motivoDerivacion: z.string().trim().min(10),
   especialidadesAlternativas: z.array(AlternativaSchema).catch([]),
+  consultaRelacionada: ConsultaRelacionadaSchema,
 });
 
 const RespuestaIASchema = z.union([
