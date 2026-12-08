@@ -8,7 +8,9 @@ import {
   aplicarAnalisis,
   borrarRondasDesde,
   conversacionDe,
+  validarRespuestaSegunTipo,
 } from "./triage.service";
+import { calcularEdad } from "../../shared/fechas"; // Mejora 1
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -16,6 +18,7 @@ interface ContextoConsulta {
   idPaciente?: number;
   sesionAnonimo?: string;
   ip: string;
+  edad?: number; // Mejora 1: la que indicó el paciente al iniciar (opcional)
 }
 
 export interface Solicitante {
@@ -86,6 +89,7 @@ export async function crearConsulta(
       id_paciente: contexto.idPaciente,
       sesion_anonimo: contexto.sesionAnonimo,
       descripcion_sintomas: descripcionSintomas,
+      edad_paciente: await resolverEdad(contexto),
       estado: "en_proceso",
     },
   });
@@ -151,6 +155,11 @@ export async function guardarRespuestas(
       "Debes responder todas las preguntas de la ronda, una vez cada una",
     );
   }
+  // Mejora 1: las preguntas cerradas solo aceptan sus opciones
+  const preguntas = new Map(rondaActual.preguntas.map((p) => [p.id_pr, p]));
+  for (const r of respuestas) {
+    validarRespuestaSegunTipo(preguntas.get(r.id_pr)!, r.respuesta);
+  }
 
   await bloquear(idConsulta, "esperando_respuestas");
 
@@ -205,6 +214,10 @@ export async function corregirRespuesta(
     r.preguntas.some((p) => p.id_pr === idPr),
   );
   if (!ronda) throw notFound("Pregunta");
+  validarRespuestaSegunTipo(
+    ronda.preguntas.find((p) => p.id_pr === idPr)!,
+    respuesta,
+  );
 
   const rondas = consulta.rondas
     .filter((r) => r.numero_ronda <= ronda.numero_ronda)
@@ -418,6 +431,25 @@ async function desbloquear(idConsulta: number, estado: EstadoConsulta) {
     where: { id_consulta: idConsulta },
     data: { estado },
   });
+}
+
+/**
+ * Mejora 1: el paciente registrado con fecha de nacimiento usa la de su perfil;
+ * si no la tiene (o es visitante), la edad que indicó al iniciar, si la indicó.
+ */
+async function resolverEdad(
+  contexto: ContextoConsulta,
+): Promise<number | undefined> {
+  if (contexto.idPaciente) {
+    const paciente = await prisma.paciente.findUnique({
+      where: { id_paciente: contexto.idPaciente },
+      select: { fecha_nacimiento: true },
+    });
+    if (paciente?.fecha_nacimiento) {
+      return calcularEdad(paciente.fecha_nacimiento);
+    }
+  }
+  return contexto.edad;
 }
 
 async function registrarConsultaAnonima(
