@@ -4,6 +4,7 @@ import {
   EstadoConsulta,
   NivelUrgencia,
   RondaPreguntas,
+  ConsultaVinculada,
 } from "@/types";
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
@@ -73,6 +74,10 @@ export interface ConsultaDetalleAdmin extends ConsultaReciente {
       centro_salud: { nombre: string };
     };
   }[];
+  // Mejora 3: seguimiento entre consultas
+  explicacion_relacion?: string | null;
+  consulta_relacionada?: ConsultaVinculada | null;
+  consultas_posteriores?: ConsultaVinculada[];
 }
 
 export interface HistorialUsuarioAdmin {

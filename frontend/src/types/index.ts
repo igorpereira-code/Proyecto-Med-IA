@@ -78,6 +78,7 @@ export interface ConsultaVinculada {
   nivel_urgencia: NivelUrgencia | null;
   estado: EstadoConsulta;
   especialidad_sugerida: { nombre: string } | null;
+  oculta_paciente?: boolean; // el admin ve también las que el paciente ocultó
 }
 
 export interface Consulta {

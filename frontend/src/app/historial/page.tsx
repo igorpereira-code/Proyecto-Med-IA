@@ -17,6 +17,9 @@ import HistorialFiltros, {
   FILTROS_VACIOS,
   OpcionEspecialidad,
 } from "@/components/historial/HistorialFiltros";
+import ResumenSalud from "@/components/historial/ResumenSalud";
+import ResumenParaMedicoPDF from "@/components/historial/ResumenParaMedicoPDF";
+import { useAuth } from "@/hooks/useAuth";
 import ConfirmarDialogo from "@/components/admin/ConfirmarDialogo";
 import Modal from "@/components/admin/Modal";
 import DetalleConsulta from "@/components/admin/DetalleConsulta";
@@ -41,7 +44,6 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { EsqueletoPagina, EsqueletoFilas } from "@/components/ui/Esqueleto";
-import ResumenSalud from "@/components/historial/ResumenSalud";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -72,6 +74,10 @@ function aDetalle(consulta: Consulta): ConsultaDetalleAdmin {
         centro_salud: { nombre: medico.centro_salud?.nombre ?? "—" },
       },
     })),
+    // Mejora 3: bloque "Seguimiento"
+    explicacion_relacion: consulta.explicacion_relacion ?? null,
+    consulta_relacionada: consulta.consulta_relacionada ?? null,
+    consultas_posteriores: consulta.consultas_posteriores ?? [],
   };
 }
 
@@ -193,6 +199,7 @@ async function descargarHistorialPDF(
 // ─── Componente ────────────────────────────────────────────────────────────────
 
 export default function HistorialPage() {
+  const { usuario } = useAuth();
   const [datos, setDatos] = useState<HistorialPaginado | null>(null);
   const [resumen, setResumen] = useState<ResumenHistorial | null>(null);
   const [cargandoLista, setCargandoLista] = useState(true);
@@ -419,6 +426,7 @@ export default function HistorialPage() {
               {resumen && resumen.totalConsultas > 0 && (
                 <ResumenSalud resumen={resumen} onVerConsulta={verDetalle} />
               )}
+
               <HistorialFiltros
                 filtros={filtros}
                 especialidades={especialidades}
@@ -616,10 +624,18 @@ export default function HistorialPage() {
           </p>
         )}
         {detalle?.tipo === "listo" && (
-          <DetalleConsulta
-            consulta={aDetalle(detalle.consulta)}
-            mostrarPaciente={false}
-          />
+          <div className="space-y-4">
+            {/* Mejora 3: una hoja con la consulta para llevarle al médico */}
+            <ResumenParaMedicoPDF
+              consulta={detalle.consulta}
+              nombrePaciente={usuario?.nombre}
+            />
+            <DetalleConsulta
+              consulta={aDetalle(detalle.consulta)}
+              mostrarPaciente={false}
+              onVerConsulta={verDetalle}
+            />
+          </div>
         )}
       </Modal>
 
