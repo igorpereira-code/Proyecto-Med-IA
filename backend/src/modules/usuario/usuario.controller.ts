@@ -11,14 +11,38 @@ import {
   MIN_LONGITUD_NOMBRE,
   MAX_LONGITUD_NOMBRE,
   MIN_LONGITUD_PASSWORD,
+  EDAD_MAXIMA_PACIENTE,
 } from "../../constants";
+import { parsearFechaSinHora, calcularEdad } from "../../shared/fechas";
 import { cambiarDobleFactor } from "../auth/dobleFactor.service";
 
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+function validarFechaNacimiento(valor: unknown): Date {
+  const fecha = typeof valor === "string" ? parsearFechaSinHora(valor) : null;
+  if (!fecha) {
+    throw badRequest(
+      "La fecha de nacimiento no es válida. Usa el formato AAAA-MM-DD",
+    );
+  }
+  const edad = calcularEdad(fecha);
+  if (edad < 0 || edad > EDAD_MAXIMA_PACIENTE) {
+    throw badRequest(
+      `La fecha de nacimiento no puede ser futura ni de hace más de ${EDAD_MAXIMA_PACIENTE} años`,
+    );
+  }
+  return fecha;
+}
+
 function validarCambios(body: unknown): CambiosPerfil {
-  const { nombre, correo, contrasena, contrasena_actual, recibir_correos } =
-    (body ?? {}) as Record<string, unknown>;
+  const {
+    nombre,
+    correo,
+    contrasena,
+    contrasena_actual,
+    recibir_correos,
+    fecha_nacimiento,
+  } = (body ?? {}) as Record<string, unknown>;
   const cambios: CambiosPerfil = {};
   cambios.contrasenaActual =
     typeof contrasena_actual === "string" ? contrasena_actual : undefined;
@@ -69,14 +93,23 @@ function validarCambios(body: unknown): CambiosPerfil {
     cambios.recibirCorreos = recibir_correos;
   }
 
+  // Mejora 1: 'AAAA-MM-DD', o null para quitarla
+  if (fecha_nacimiento !== undefined) {
+    cambios.fechaNacimiento =
+      fecha_nacimiento === null
+        ? null
+        : validarFechaNacimiento(fecha_nacimiento);
+  }
+
   if (
     cambios.nombre === undefined &&
     cambios.correo === undefined &&
     cambios.contrasena === undefined &&
-    cambios.recibirCorreos === undefined
+    cambios.recibirCorreos === undefined &&
+    cambios.fechaNacimiento === undefined
   ) {
     throw badRequest(
-      "Envía al menos un campo para actualizar: nombre, correo, contrasena o recibir_correos",
+      "Envía al menos un campo para actualizar: nombre, correo, contrasena, recibir_correos o fecha_nacimiento",
     );
   }
   return cambios;

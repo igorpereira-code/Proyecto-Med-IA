@@ -26,6 +26,7 @@ import PreferenciasCorreo from "@/components/perfil/PreferenciasCorreo";
 import EliminarCuenta from "@/components/perfil/EliminarCuenta";
 import DobleFactor from "@/components/perfil/DobleFactor";
 import CambiarCorreo from "@/components/perfil/CambiarCorreo";
+import FechaNacimiento from "@/components/perfil/FechaNacimiento";
 import { EsqueletoPagina } from "@/components/ui/Esqueleto";
 
 // Mismas reglas que valida el backend (usuario.controller.ts)
@@ -576,6 +577,14 @@ export default function PerfilPage() {
               </div>
             </form>
           </div>
+          {/* ── Fecha de nacimiento para el triage (Mejora 1): solo pacientes ── */}
+          {perfil.rol === "paciente" && (
+            <FechaNacimiento
+              fechaNacimiento={perfil.fecha_nacimiento}
+              onActualizado={setPerfil}
+            />
+          )}
+
           {/* ── Notificaciones por correo (HU-070 CA-4): solo pacientes ── */}
           {perfil.rol === "paciente" && (
             <PreferenciasCorreo

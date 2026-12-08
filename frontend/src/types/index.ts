@@ -44,11 +44,21 @@ export interface Medico {
   centro_salud?: CentroSalud;
 }
 
+/** Mejora 1: cómo se responde cada pregunta de seguimiento de la IA */
+export type TipoPregunta =
+  | "texto"
+  | "si_no"
+  | "opcion_unica"
+  | "opcion_multiple"
+  | "escala";
+
 export interface PreguntaRespuesta {
   id_pr: number;
   pregunta: string;
   respuesta: string;
   orden: number;
+  tipo: TipoPregunta; // Mejora 1
+  opciones: string[] | null; // Mejora 1: solo en las preguntas con opciones
 }
 
 export interface RondaPreguntas {

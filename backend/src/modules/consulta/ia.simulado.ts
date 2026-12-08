@@ -1,4 +1,4 @@
-import type { EntradaAnalisis } from "./ia.service";
+import type { EntradaAnalisis, PreguntaIA } from "./ia.service";
 import { ESPECIALIDAD_POR_DEFECTO } from "../../constants";
 
 // Palabras clave para probar los distintos caminos del flujo sin gastar crédito:
@@ -8,6 +8,8 @@ import { ESPECIALIDAD_POR_DEFECTO } from "../../constants";
 const MARCA_COMPLEJO = "[complejo]";
 const MARCA_SIN_FIN = "[sin_fin]";
 const MARCA_OTRO_IDIOMA = "[otro_idioma]";
+
+const EDAD_PEDIATRIA_SIMULADO = 14; // la misma regla que el prompt real
 
 const PALABRAS_ALARMA = ["pecho", "respirar", "desmay", "convuls", "sangrado", "chest", "breath"];
 
@@ -25,16 +27,49 @@ const MAPA_ESPECIALIDADES: { palabras: string[]; especialidad: string }[] = [
   { palabras: ["oído", "garganta", "nariz", "ear", "throat"], especialidad: "Otorrinolaringología" },
 ];
 
-const PREGUNTAS_EJEMPLO = {
+// Mejora 1: una pregunta de cada tipo, para probar todos los controles de respuesta
+const PREGUNTAS_EJEMPLO: Record<"es" | "en", PreguntaIA[]> = {
   es: [
-    "¿Hace cuánto tiempo empezaron las molestias?",
-    "¿En qué parte del cuerpo sentís la molestia?",
-    "¿Tienes algún otro síntoma, como fiebre o náuseas?",
+    {
+      texto: "¿Hace cuánto tiempo empezaron las molestias?",
+      tipo: "opcion_unica",
+      opciones: ["Hoy", "Desde ayer", "Hace unos días", "Hace más de una semana"],
+    },
+    {
+      texto: "¿En qué parte del cuerpo sentís la molestia?",
+      tipo: "texto",
+      opciones: [],
+    },
+    {
+      texto: "¿Tienes algún otro síntoma?",
+      tipo: "opcion_multiple",
+      opciones: ["Fiebre", "Náuseas", "Mareos", "Ninguno de estos"],
+    },
+    {
+      texto: "Del 1 al 10, ¿qué tan fuerte es la molestia?",
+      tipo: "escala",
+      opciones: [],
+    },
+    { texto: "¿Te pasó algo parecido antes?", tipo: "si_no", opciones: [] },
   ],
   en: [
-    "How long have you had these symptoms?",
-    "Where in your body do you feel it?",
-    "Do you have any other symptoms, like fever or nausea?",
+    {
+      texto: "How long have you had these symptoms?",
+      tipo: "opcion_unica",
+      opciones: ["Today", "Since yesterday", "A few days", "More than a week"],
+    },
+    { texto: "Where in your body do you feel it?", tipo: "texto", opciones: [] },
+    {
+      texto: "Do you have any other symptoms?",
+      tipo: "opcion_multiple",
+      opciones: ["Fever", "Nausea", "Dizziness", "None of these"],
+    },
+    {
+      texto: "From 1 to 10, how strong is it?",
+      tipo: "escala",
+      opciones: [],
+    },
+    { texto: "Has this happened before?", tipo: "si_no", opciones: [] },
   ],
 };
 
@@ -99,13 +134,19 @@ export function generarRespuestaSimulada(entrada: EntradaAnalisis): unknown {
       idioma,
       resumenSintomas,
       preguntasSeguimiento: PREGUNTAS_EJEMPLO[idioma === "en" ? "en" : "es"].map(
-        (p) => `(${numeroRonda}) ${p}`,
+        (p) => ({ ...p, texto: `(${numeroRonda}) ${p.texto}` }),
       ),
       sintomas,
     };
   }
 
-  const [especialidad = ESPECIALIDAD_POR_DEFECTO, ...otras] = mencionadas;
+  const [mencionada = ESPECIALIDAD_POR_DEFECTO, ...otras] = mencionadas;
+  // Mejora 1: con la edad de un niño se prueba la derivación a Pediatría
+  const esNino =
+    entrada.edad !== undefined &&
+    entrada.edad < EDAD_PEDIATRIA_SIMULADO &&
+    entrada.especialidades.includes("Pediatría");
+  const especialidad = esNino ? "Pediatría" : mencionada;
   return {
     suficienteInformacion: true,
     idioma,
