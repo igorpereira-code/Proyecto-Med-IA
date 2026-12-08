@@ -37,6 +37,15 @@ enum EstadoConsulta {
   cancelada
 }
 
+// Mejora 1: cómo se responde cada pregunta de seguimiento de la IA
+enum TipoPregunta {
+  texto
+  si_no
+  opcion_unica
+  opcion_multiple
+  escala
+}
+
 // ─── Grupo 1: Usuarios y roles ───────────────────────────────────────────────
 
 model Usuario {
@@ -127,6 +136,7 @@ model Consulta {
   nivel_urgencia           NivelUrgencia?
   tipo_derivacion          TipoDerivacion?
   motivo_derivacion        String?
+  edad_paciente            Int?                            // Mejora 1: edad usada en el análisis
   resumen_sintomas         String?                         // HU-055
   especialidades_alternativas Json?                        // HU-057
   oculta_paciente          Boolean         @default(false) // HU-065
@@ -164,6 +174,8 @@ model PreguntaRespuesta {
   pregunta   String
   respuesta  String @default("")
   orden      Int
+  tipo       TipoPregunta @default(texto) // Mejora 1
+  opciones   Json?                         // Mejora 1: opciones de las preguntas cerradas
 
   ronda      RondaPreguntas @relation(fields: [id_ronda], references: [id_ronda])
 }
