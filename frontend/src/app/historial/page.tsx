@@ -41,6 +41,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { EsqueletoPagina, EsqueletoFilas } from "@/components/ui/Esqueleto";
+import ResumenSalud from "@/components/historial/ResumenSalud";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -414,6 +415,10 @@ export default function HistorialPage() {
 
           {datos !== null && !sinConsultas && (
             <>
+              {/* Mejora 3: "Mi resumen" (si no carga, la página sigue funcionando sin él) */}
+              {resumen && resumen.totalConsultas > 0 && (
+                <ResumenSalud resumen={resumen} onVerConsulta={verDetalle} />
+              )}
               <HistorialFiltros
                 filtros={filtros}
                 especialidades={especialidades}
