@@ -2,6 +2,7 @@ import { Prisma, EstadoConsulta, NivelUrgencia } from "@prisma/client";
 import prisma from "../../config/prisma";
 import { badRequest, conflict, notFound } from "../../errors/AppError";
 import { getTodayRange, RangoFechas } from "../../shared/fechas";
+import { MAX_CONSULTAS_HISTORIAL_EXPORTACION } from "../../constants";
 import { notificarConsultaCompletada } from "../notificacion/notificacion.service";
 import {
   analizarConversacion,
@@ -413,6 +414,28 @@ export async function obtenerHistorialPaciente(
   };
 }
 
+/** Todas las consultas filtradas para el PDF de la lista, con un tope (Mejora 3) */
+export async function exportarHistorialPaciente(
+  idUsuario: number,
+  filtros: FiltrosHistorial,
+) {
+  const idPaciente = await getIdPacientePorUsuario(idUsuario);
+  if (!idPaciente) return { consultas: [], total: 0, truncado: false };
+
+  const where = whereHistorial(idPaciente, filtros);
+  const [total, consultas] = await Promise.all([
+    prisma.consulta.count({ where }),
+    prisma.consulta.findMany({
+      where,
+      orderBy: [{ fecha_consulta: "desc" }, { id_consulta: "desc" }],
+      include: INCLUDE_HISTORIAL,
+      take: MAX_CONSULTAS_HISTORIAL_EXPORTACION,
+    }),
+  ]);
+
+  // truncado: hay más de las que entran en el PDF; el frontend lo avisa
+  return { consultas, total, truncado: total > consultas.length };
+}
 // ─── Acceso ───────────────────────────────────────────────────────────────────
 
 async function cargarConsultaCompleta(idConsulta: number) {

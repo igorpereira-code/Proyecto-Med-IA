@@ -14,6 +14,7 @@ import {
   Solicitante,
   RespuestaRonda,
   FiltrosHistorial,
+  exportarHistorialPaciente,
 } from "./consulta.service";
 import { ok, AuthenticatedRequest } from "../../shared/types";
 import { badRequest, forbidden } from "../../errors/AppError";
@@ -209,6 +210,12 @@ export async function eliminar(req: Request, res: Response) {
   res.json(ok({ message: "Consulta eliminada de tu historial" }));
 }
 
+/** GET /consultas/historial/exportar?desde&hasta&especialidad&urgencia&estado (Mejora 3) */
+export async function exportarHistorial(req: Request, res: Response) {
+  const usuario = (req as AuthenticatedRequest).usuario;
+  const filtros = leerFiltrosHistorial(req.query);
+  res.json(ok(await exportarHistorialPaciente(usuario.id_usuario, filtros)));
+}
 /** GET /consultas/historial?pagina&porPagina&desde&hasta&especialidad&urgencia&estado (Mejora 3) */
 export async function historial(req: Request, res: Response) {
   const usuario = (req as AuthenticatedRequest).usuario;

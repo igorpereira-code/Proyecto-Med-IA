@@ -89,3 +89,4 @@ export const MENSAJE_CUENTA_DESACTIVADA =
 // ─── Historial del paciente (Mejora 3) ────────────────────────────────────────
 export const CONSULTAS_HISTORIAL_POR_PAGINA = 10;
 export const MAX_CONSULTAS_HISTORIAL_POR_PAGINA = 50;
+export const MAX_CONSULTAS_HISTORIAL_EXPORTACION = 500;
