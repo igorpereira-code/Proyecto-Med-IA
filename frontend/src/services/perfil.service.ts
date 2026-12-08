@@ -13,6 +13,7 @@ export interface PerfilUsuario {
   created_at: string;
   recibir_correos: boolean;
   doble_factor: boolean;
+  fecha_nacimiento: string | null; // 'AAAA-MM-DD' (Mejora 1)
 }
 
 export interface ActualizarPerfilInput {
@@ -21,6 +22,7 @@ export interface ActualizarPerfilInput {
   contrasena?: string;
   contrasena_actual?: string;
   recibir_correos?: boolean;
+  fecha_nacimiento?: string | null; // null la quita (Mejora 1)
 }
 
 // ── Servicio ──────────────────────────────────────────────────────────────────

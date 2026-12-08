@@ -1,16 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Stethoscope, AlertCircle, AlertTriangle } from "lucide-react";
 import { ContadorConsultas } from "@/services/triage.service";
 
 const MIN_CARACTERES = 20;
 const MAX_CARACTERES = 500;
+const EDAD_MAXIMA = 120; // mismo límite que el backend
 
 interface SintomasFormProps {
-  onSubmit: (descripcion: string) => void;
+  onSubmit: (descripcion: string, edad?: number) => void;
   cargando: boolean;
   contador: ContadorConsultas | null; // null mientras carga o si no se pudo obtener
+  /** Mejora 1: visitante o paciente sin fecha de nacimiento en su perfil */
+  pedirEdad?: boolean;
+  /** Paciente registrado: se le sugiere guardar la fecha en su perfil */
+  sugerirPerfil?: boolean;
+}
+
+/** '' = no la indicó; null = fuera de rango (el campo solo acepta dígitos) */
+function leerEdad(valor: string): number | undefined | null {
+  if (!valor) return undefined;
+  const edad = Number(valor);
+  return edad <= EDAD_MAXIMA ? edad : null;
 }
 
 function formatearReinicio(iso: string): string {
@@ -30,18 +43,24 @@ export default function SintomasForm({
   onSubmit,
   cargando,
   contador,
+  pedirEdad = false,
+  sugerirPerfil = false,
 }: SintomasFormProps) {
   const [descripcion, setDescripcion] = useState("");
+  const [edad, setEdad] = useState("");
 
   const caracteresActuales = descripcion.trim().length;
-  const esValido = caracteresActuales >= MIN_CARACTERES;
+  const edadIndicada = pedirEdad ? leerEdad(edad) : undefined;
+  const edadInvalida = edadIndicada === null;
+  const descripcionValida = caracteresActuales >= MIN_CARACTERES;
+  const esValido = descripcionValida && !edadInvalida;
   const limiteSuperado = contador?.restantes === 0;
   const quedaUna = contador?.restantes === 1;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!esValido || cargando || limiteSuperado) return;
-    onSubmit(descripcion.trim());
+    onSubmit(descripcion.trim(), edadIndicada ?? undefined);
   }
 
   return (
@@ -104,7 +123,7 @@ export default function SintomasForm({
         />
         <div className="flex justify-between mt-1">
           <p className="text-xs text-gray-400">
-            {!esValido &&
+            {!descripcionValida &&
               caracteresActuales > 0 &&
               `Mínimo ${MIN_CARACTERES} caracteres`}
           </p>
@@ -115,6 +134,67 @@ export default function SintomasForm({
           </p>
         </div>
       </div>
+
+      {/* Mejora 1: con la edad la IA orienta mejor (Pediatría, bebés, adultos mayores) */}
+      {pedirEdad && (
+        <div>
+          <label
+            htmlFor="edad"
+            className="block text-sm font-medium text-gray-700 mb-2"
+          >
+            Edad <span className="font-normal text-gray-400">(opcional)</span>
+          </label>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div className="relative w-full sm:w-32 flex-shrink-0">
+              <input
+                id="edad"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={edad}
+                onChange={(e) =>
+                  setEdad(e.target.value.replace(/\D/g, "").slice(0, 3))
+                }
+                disabled={limiteSuperado || cargando}
+                aria-invalid={edadInvalida}
+                aria-describedby="edad-ayuda"
+                placeholder="Ej: 34"
+                className="w-full rounded-lg border border-gray-300 pl-4 pr-12 py-2.5 text-sm text-gray-900 placeholder-gray-400
+                           focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
+                           disabled:bg-gray-50 disabled:text-gray-400"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none">
+                años
+              </span>
+            </div>
+            <p id="edad-ayuda" className="text-xs text-gray-400">
+              {edadInvalida ? (
+                <span className="text-red-600">
+                  Ingresá una edad entre 0 y {EDAD_MAXIMA} años.
+                </span>
+              ) : (
+                <>
+                  Nos ayuda a orientarte mejor (por ejemplo, Pediatría para
+                  menores de 14 años).
+                  {sugerirPerfil && (
+                    <>
+                      {" "}
+                      También podés guardar tu fecha de nacimiento en{" "}
+                      <Link
+                        href="/perfil"
+                        className="text-primary font-medium hover:underline"
+                      >
+                        Mi Perfil
+                      </Link>
+                      .
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Botón */}
       <button

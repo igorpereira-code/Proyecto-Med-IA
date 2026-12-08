@@ -13,6 +13,8 @@ import { AlertCircle, ArrowLeft } from "lucide-react";
 import { mensajeDeError } from "@/lib/errores";
 import CancelarConsulta from "@/components/triage/CancelarConsulta";
 import ReiniciarConsulta from "@/components/triage/ReiniciarConsulta";
+import { useAuth } from "@/hooks/useAuth";
+import { perfilService } from "@/services/perfil.service";
 
 // ─── Tipos locales ─────────────────────────────────────────────────────────────
 
@@ -60,6 +62,9 @@ export default function ConsultaPage() {
   const [contador, setContador] = useState<ContadorConsultas | null>(null);
   // HU-052: el paciente vuelve a describir sus síntomas sobre la misma consulta
   const [reiniciando, setReiniciando] = useState(false);
+  // Mejora 1: la edad se pide al visitante y al paciente sin fecha de nacimiento en su perfil
+  const { usuario, cargando: cargandoSesion } = useAuth();
+  const [pedirEdad, setPedirEdad] = useState(false);
 
   // El backend es la fuente del contador: se pide al entrar y después de cada consulta
   const cargarContador = useCallback(() => {
@@ -72,6 +77,19 @@ export default function ConsultaPage() {
   useEffect(() => {
     cargarContador();
   }, [cargarContador]);
+
+  useEffect(() => {
+    if (cargandoSesion) return;
+    if (!usuario) {
+      setPedirEdad(true);
+      return;
+    }
+    if (usuario.rol !== "paciente") return;
+    perfilService
+      .getPerfil()
+      .then((perfil) => setPedirEdad(!perfil.fecha_nacimiento))
+      .catch(() => setPedirEdad(false)); // sin perfil, el backend igual decide con lo que tenga
+  }, [usuario, cargandoSesion]);
 
   function mostrar(actualizada: Consulta) {
     setConsulta(actualizada);
@@ -98,9 +116,9 @@ export default function ConsultaPage() {
     return resultado;
   }
 
-  async function handleIniciarConsulta(descripcion: string) {
+  async function handleIniciarConsulta(descripcion: string, edad?: number) {
     await ejecutar(
-      () => triageService.iniciarConsulta(descripcion),
+      () => triageService.iniciarConsulta(descripcion, edad),
       "Error al iniciar la consulta. Intentá de nuevo.",
     );
     cargarContador(); // también si falló: un 429 actualiza el aviso de límite
@@ -272,6 +290,8 @@ export default function ConsultaPage() {
                     onSubmit={handleIniciarConsulta}
                     cargando={cargando}
                     contador={contador}
+                    pedirEdad={pedirEdad}
+                    sugerirPerfil={Boolean(usuario)}
                   />
                 )}
                 {etapa === "preguntas" && consulta && rondaActiva && (
