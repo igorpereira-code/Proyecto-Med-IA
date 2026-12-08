@@ -90,3 +90,6 @@ export const MENSAJE_CUENTA_DESACTIVADA =
 export const CONSULTAS_HISTORIAL_POR_PAGINA = 10;
 export const MAX_CONSULTAS_HISTORIAL_POR_PAGINA = 50;
 export const MAX_CONSULTAS_HISTORIAL_EXPORTACION = 500;
+export const MESES_RESUMEN_URGENCIAS = 6; // gráfico "urgencias por mes" de Mi resumen
+export const DIAS_VENTANA_RECURRENCIA = 90; // aviso: misma especialidad varias veces en este período
+export const MIN_CONSULTAS_RECURRENCIA = 3;

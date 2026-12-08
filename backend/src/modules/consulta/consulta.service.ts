@@ -2,7 +2,12 @@ import { Prisma, EstadoConsulta, NivelUrgencia } from "@prisma/client";
 import prisma from "../../config/prisma";
 import { badRequest, conflict, notFound } from "../../errors/AppError";
 import { getTodayRange, RangoFechas } from "../../shared/fechas";
-import { MAX_CONSULTAS_HISTORIAL_EXPORTACION } from "../../constants";
+import {
+  MAX_CONSULTAS_HISTORIAL_EXPORTACION,
+  MESES_RESUMEN_URGENCIAS,
+  DIAS_VENTANA_RECURRENCIA,
+  MIN_CONSULTAS_RECURRENCIA,
+} from "../../constants";
 import { notificarConsultaCompletada } from "../notificacion/notificacion.service";
 import {
   analizarConversacion,
@@ -435,6 +440,170 @@ export async function exportarHistorialPaciente(
 
   // truncado: hay más de las que entran en el PDF; el frontend lo avisa
   return { consultas, total, truncado: total > consultas.length };
+}
+// ─── Mi resumen (Mejora 3) ───────────────────────────────────────────────────
+
+const NIVELES_URGENCIA = Object.values(NivelUrgencia);
+
+/** 'AAAA-MM' en hora local, para agrupar por mes */
+function claveMes(fecha: Date): string {
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Los últimos N meses (contando el actual), cada uno con todas las urgencias en 0 */
+function mesesVacios(cantidad: number) {
+  const meses: { mes: string; urgencias: Record<NivelUrgencia, number> }[] = [];
+  const cursor = new Date();
+  cursor.setDate(1);
+  cursor.setMonth(cursor.getMonth() - (cantidad - 1));
+  for (let i = 0; i < cantidad; i++) {
+    const urgencias = Object.fromEntries(
+      NIVELES_URGENCIA.map((nivel) => [nivel, 0]),
+    ) as Record<NivelUrgencia, number>;
+    meses.push({ mes: claveMes(cursor), urgencias });
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+  return meses;
+}
+
+/**
+ * GET /consultas/historial/resumen: totales, especialidades, urgencias por mes,
+ * última consulta y aviso de recurrencia. Las cifras salen de las consultas
+ * completadas (las únicas con veredicto) que el paciente no ocultó.
+ */
+export async function obtenerResumenHistorial(idUsuario: number) {
+  const urgenciasPorMes = mesesVacios(MESES_RESUMEN_URGENCIAS);
+  const idPaciente = await getIdPacientePorUsuario(idUsuario);
+  if (!idPaciente) {
+    return {
+      totalConsultas: 0,
+      totalCompletadas: 0,
+      porEspecialidad: [],
+      urgenciasPorMes,
+      ultimaConsulta: null,
+      recurrencias: [],
+    };
+  }
+
+  const visibles: Prisma.ConsultaWhereInput = {
+    id_paciente: idPaciente,
+    oculta_paciente: false, // HU-065 CA-4
+  };
+  const completadas: Prisma.ConsultaWhereInput = {
+    ...visibles,
+    estado: "completada",
+  };
+
+  const inicioMeses = new Date();
+  inicioMeses.setHours(0, 0, 0, 0);
+  inicioMeses.setDate(1);
+  inicioMeses.setMonth(inicioMeses.getMonth() - (MESES_RESUMEN_URGENCIAS - 1));
+
+  const inicioRecurrencia = getTodayRange().start;
+  inicioRecurrencia.setDate(
+    inicioRecurrencia.getDate() - (DIAS_VENTANA_RECURRENCIA - 1),
+  );
+
+  const [totalConsultas, totalCompletadas, conEspecialidad, recientes, ultima] =
+    await Promise.all([
+      prisma.consulta.count({ where: visibles }),
+      prisma.consulta.count({ where: completadas }),
+      prisma.consulta.findMany({
+        where: { ...completadas, id_especialidad_sugerida: { not: null } },
+        select: {
+          fecha_consulta: true,
+          especialidad_sugerida: {
+            select: { id_especialidad: true, nombre: true },
+          },
+        },
+      }),
+      prisma.consulta.findMany({
+        where: { ...completadas, fecha_consulta: { gte: inicioMeses } },
+        select: { fecha_consulta: true, nivel_urgencia: true },
+      }),
+      prisma.consulta.findFirst({
+        where: completadas,
+        orderBy: [{ fecha_consulta: "desc" }, { id_consulta: "desc" }],
+        select: {
+          id_consulta: true,
+          fecha_consulta: true,
+          nivel_urgencia: true,
+          especialidad_sugerida: {
+            select: { id_especialidad: true, nombre: true },
+          },
+        },
+      }),
+    ]);
+
+  // Por especialidad: total de siempre y cuántas cayeron en la ventana de recurrencia
+  const especialidades = new Map<
+    number,
+    {
+      idEspecialidad: number;
+      nombre: string;
+      cantidad: number;
+      recientes: number;
+    }
+  >();
+  for (const consulta of conEspecialidad) {
+    const especialidad = consulta.especialidad_sugerida;
+    if (!especialidad) continue;
+    const fila = especialidades.get(especialidad.id_especialidad) ?? {
+      idEspecialidad: especialidad.id_especialidad,
+      nombre: especialidad.nombre,
+      cantidad: 0,
+      recientes: 0,
+    };
+    fila.cantidad++;
+    if (consulta.fecha_consulta >= inicioRecurrencia) fila.recientes++;
+    especialidades.set(especialidad.id_especialidad, fila);
+  }
+  const filas = [...especialidades.values()];
+
+  const porEspecialidad = filas
+    .map(({ idEspecialidad, nombre, cantidad }) => ({
+      idEspecialidad,
+      nombre,
+      cantidad,
+    }))
+    .sort(
+      (a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre),
+    );
+
+  // Aviso: la misma especialidad varias veces en poco tiempo
+  const recurrencias = filas
+    .filter((fila) => fila.recientes >= MIN_CONSULTAS_RECURRENCIA)
+    .map(({ idEspecialidad, nombre, recientes }) => ({
+      idEspecialidad,
+      nombre,
+      cantidad: recientes,
+      dias: DIAS_VENTANA_RECURRENCIA,
+    }))
+    .sort((a, b) => b.cantidad - a.cantidad);
+
+  for (const consulta of recientes) {
+    if (!consulta.nivel_urgencia) continue;
+    const mes = urgenciasPorMes.find(
+      (m) => m.mes === claveMes(consulta.fecha_consulta),
+    );
+    if (mes) mes.urgencias[consulta.nivel_urgencia]++;
+  }
+
+  return {
+    totalConsultas,
+    totalCompletadas,
+    porEspecialidad,
+    urgenciasPorMes,
+    ultimaConsulta: ultima
+      ? {
+          id_consulta: ultima.id_consulta,
+          fecha_consulta: ultima.fecha_consulta,
+          nivel_urgencia: ultima.nivel_urgencia,
+          especialidad: ultima.especialidad_sugerida,
+        }
+      : null,
+    recurrencias,
+  };
 }
 // ─── Acceso ───────────────────────────────────────────────────────────────────
 

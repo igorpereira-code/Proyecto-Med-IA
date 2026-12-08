@@ -11,6 +11,7 @@ import {
   historial,
   restantes,
   exportarHistorial,
+  resumenHistorial,
 } from "./consulta.controller";
 import { requireAuth, optionalAuth } from "../../middleware/auth.middleware";
 import { checkDailyLimit } from "../../middleware/dailyLimit.middleware";
@@ -21,6 +22,7 @@ const router = Router();
 // /historial y /restantes deben ir antes de /:id para que Express no las interprete como un id
 router.get("/historial", requireAuth, historial);
 router.get("/historial/exportar", requireAuth, exportarHistorial);
+router.get("/historial/resumen", requireAuth, resumenHistorial);
 router.get("/restantes", optionalAuth, restantes);
 router.post("/", optionalAuth, checkDailyLimit, iniciar);
 router.get("/:id", optionalAuth, obtener);

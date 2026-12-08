@@ -15,6 +15,7 @@ import {
   RespuestaRonda,
   FiltrosHistorial,
   exportarHistorialPaciente,
+  obtenerResumenHistorial,
 } from "./consulta.service";
 import { ok, AuthenticatedRequest } from "../../shared/types";
 import { badRequest, forbidden } from "../../errors/AppError";
@@ -215,6 +216,11 @@ export async function exportarHistorial(req: Request, res: Response) {
   const usuario = (req as AuthenticatedRequest).usuario;
   const filtros = leerFiltrosHistorial(req.query);
   res.json(ok(await exportarHistorialPaciente(usuario.id_usuario, filtros)));
+}
+/** GET /consultas/historial/resumen — "Mi resumen" del paciente (Mejora 3) */
+export async function resumenHistorial(req: Request, res: Response) {
+  const usuario = (req as AuthenticatedRequest).usuario;
+  res.json(ok(await obtenerResumenHistorial(usuario.id_usuario)));
 }
 /** GET /consultas/historial?pagina&porPagina&desde&hasta&especialidad&urgencia&estado (Mejora 3) */
 export async function historial(req: Request, res: Response) {
