@@ -3,12 +3,19 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { triageService } from "@/services/triage.service";
-import { Consulta, EstadoConsulta, NivelUrgencia } from "@/types";
+import {
+  Consulta,
+  EstadoConsulta,
+  NivelUrgencia,
+  HistorialPaginado,
+  ResumenHistorial,
+} from "@/types";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import HistorialFiltros, {
   FiltrosHistorial,
   FILTROS_VACIOS,
+  OpcionEspecialidad,
 } from "@/components/historial/HistorialFiltros";
 import ConfirmarDialogo from "@/components/admin/ConfirmarDialogo";
 import Modal from "@/components/admin/Modal";
@@ -33,11 +40,14 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { EsqueletoPagina } from "@/components/ui/Esqueleto";
+import { EsqueletoPagina, EsqueletoFilas } from "@/components/ui/Esqueleto";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-const CONSULTAS_POR_PAGINA = 10; // HU-025 CA-4
+// Mejora 3: la paginación y los filtros los hace el servidor (10 por página, HU-025 CA-4).
+// Los filtros esperan un momento antes de pedir datos: así no se hace una
+// petición por cada cambio mientras el paciente elige fechas.
+const RETRASO_FILTROS_MS = 400;
 
 /** El detalle reusa el componente del administrador: se adapta la consulta a su forma */
 function aDetalle(consulta: Consulta): ConsultaDetalleAdmin {
@@ -113,54 +123,27 @@ function formatearFecha(fechaISO: string): string {
   });
 }
 
-/** "Sin terminar" agrupa las que esperan respuestas y las que quedaron en proceso */
-function coincideEstado(
-  estado: EstadoConsulta,
-  filtro: EstadoConsulta,
-): boolean {
-  if (filtro === "esperando_respuestas")
-    return estado === "esperando_respuestas" || estado === "en_proceso";
-  return estado === filtro;
-}
-
-/** Filtra en el navegador (HU-063): sin endpoint nuevo. Las fechas se toman en hora local. */
-function aplicarFiltros(
-  consultas: Consulta[],
-  filtros: FiltrosHistorial,
-): Consulta[] {
-  const desde = filtros.desde ? new Date(`${filtros.desde}T00:00:00`) : null;
-  const hasta = filtros.hasta
-    ? new Date(`${filtros.hasta}T23:59:59.999`)
-    : null;
-
-  return consultas.filter((consulta) => {
-    if (
-      filtros.especialidad &&
-      consulta.especialidad_sugerida?.nombre !== filtros.especialidad
-    )
-      return false;
-    if (filtros.urgencia && consulta.nivel_urgencia !== filtros.urgencia)
-      return false;
-    if (filtros.estado && !coincideEstado(consulta.estado, filtros.estado))
-      return false;
-
-    const fecha = new Date(consulta.fecha_consulta);
-    if (desde && fecha < desde) return false;
-    if (hasta && fecha > hasta) return false;
-    return true;
-  });
+function hayFiltrosActivos(filtros: FiltrosHistorial): boolean {
+  return Object.values(filtros).some((valor) => valor !== "");
 }
 
 /** Filtros activos en texto, para el encabezado del PDF (HU-064 CA-3) */
-function describirFiltros(filtros: FiltrosHistorial): string[] {
+function describirFiltros(
+  filtros: FiltrosHistorial,
+  especialidades: OpcionEspecialidad[],
+): string[] {
   const lineas: string[] = [];
   if (filtros.desde || filtros.hasta) {
     lineas.push(
       `Período: ${filtros.desde ? `desde el ${filtros.desde}` : ""}${filtros.desde && filtros.hasta ? " " : ""}${filtros.hasta ? `hasta el ${filtros.hasta}` : ""}`,
     );
   }
-  if (filtros.especialidad)
-    lineas.push(`Especialidad: ${filtros.especialidad}`);
+  if (filtros.especialidad) {
+    const nombre = especialidades.find(
+      (e) => String(e.idEspecialidad) === filtros.especialidad,
+    )?.nombre;
+    lineas.push(`Especialidad: ${nombre ?? "—"}`);
+  }
   if (filtros.urgencia)
     lineas.push(`Urgencia: ${ETIQUETA_URGENCIA[filtros.urgencia].texto}`);
   if (filtros.estado)
@@ -170,16 +153,16 @@ function describirFiltros(filtros: FiltrosHistorial): string[] {
   return lineas;
 }
 
-/** HU-064: PDF con las consultas que se ven en pantalla, de la más reciente a la más antigua */
+/** HU-064: PDF con todas las consultas filtradas (no solo la página), de la más reciente a la más antigua */
 async function descargarHistorialPDF(
   consultas: Consulta[],
-  filtros: FiltrosHistorial,
+  detallesFiltros: string[],
 ) {
   await descargarPDF({
     nombreArchivo: `med-ia-mi-historial-${fechaParaArchivo()}.pdf`,
     titulo: "Mi historial de consultas",
     detalles: [
-      ...describirFiltros(filtros),
+      ...detallesFiltros,
       "Orientación preliminar generada por IA: no reemplaza el diagnóstico de un médico.",
     ],
     columnas: [
@@ -209,10 +192,16 @@ async function descargarHistorialPDF(
 // ─── Componente ────────────────────────────────────────────────────────────────
 
 export default function HistorialPage() {
-  const [consultas, setConsultas] = useState<Consulta[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [datos, setDatos] = useState<HistorialPaginado | null>(null);
+  const [resumen, setResumen] = useState<ResumenHistorial | null>(null);
+  const [cargandoLista, setCargandoLista] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // filtros: lo que se ve en el formulario; filtrosAplicados: lo que se pidió al servidor
   const [filtros, setFiltros] = useState<FiltrosHistorial>(FILTROS_VACIOS);
+  const [filtrosAplicados, setFiltrosAplicados] =
+    useState<FiltrosHistorial>(FILTROS_VACIOS);
+  const [pagina, setPagina] = useState(1);
+  const [recarga, setRecarga] = useState(0); // sube después de eliminar, para volver a pedir
   const [generandoPDF, setGenerandoPDF] = useState(false);
   const [avisoPDF, setAvisoPDF] = useState<string | null>(null);
   // HU-065: eliminar una consulta del historial
@@ -220,44 +209,88 @@ export default function HistorialPage() {
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
   const [avisoEliminada, setAvisoEliminada] = useState(false);
-  const [pagina, setPagina] = useState(1);
   // HU-025 CA-2 / HU-024 CA-3: detalle completo de una consulta (preguntas, respuestas, médicos)
   const [detalle, setDetalle] = useState<EstadoDetalle | null>(null);
 
+  // Mejora 3: /historial?consulta=ID abre directamente ese detalle
+  // (lo usan los enlaces de "Mi resumen" y del aviso de consulta relacionada)
   useEffect(() => {
-    triageService
-      .obtenerHistorial()
-      .then(setConsultas)
-      .catch(() =>
-        setError("No se pudo cargar el historial. Verificá tu conexión."),
-      )
-      .finally(() => setCargando(false));
+    const id = Number(
+      new URLSearchParams(window.location.search).get("consulta"),
+    );
+    if (Number.isInteger(id) && id > 0) verDetalle(id);
   }, []);
 
-  // Solo las especialidades que aparecen en el historial del paciente
-  const especialidades = useMemo(() => {
-    const nombres = consultas
-      .map((c) => c.especialidad_sugerida?.nombre)
-      .filter((nombre): nombre is string => Boolean(nombre));
-    return Array.from(new Set(nombres)).sort((a, b) =>
-      a.localeCompare(b, "es"),
-    );
-  }, [consultas]);
+  function cerrarDetalle() {
+    setDetalle(null);
+    // Saca ?consulta=ID de la URL: al recargar no se vuelve a abrir
+    if (window.location.search)
+      window.history.replaceState(null, "", "/historial");
+  }
 
-  const consultasFiltradas = useMemo(
-    () => aplicarFiltros(consultas, filtros),
-    [consultas, filtros],
+  // "Mi resumen": de acá salen las especialidades del filtro y el total general
+  useEffect(() => {
+    triageService
+      .obtenerResumen()
+      .then(setResumen)
+      .catch(() => setResumen(null)); // sin resumen, el filtro de especialidad queda vacío
+  }, [recarga]);
+
+  // Espera un momento después del último cambio de filtros y vuelve a la página 1
+  useEffect(() => {
+    const espera = setTimeout(() => {
+      setFiltrosAplicados(filtros);
+      setPagina(1);
+    }, RETRASO_FILTROS_MS);
+    return () => clearTimeout(espera);
+  }, [filtros]);
+
+  useEffect(() => {
+    let vigente = true; // ignora respuestas viejas si el paciente cambió de página o filtro
+    setCargandoLista(true);
+    triageService
+      .obtenerHistorial(filtrosAplicados, pagina)
+      .then((respuesta) => {
+        if (!vigente) return;
+        // Al eliminar la única consulta de la última página, se vuelve a la anterior
+        if (
+          respuesta.consultas.length === 0 &&
+          pagina > 1 &&
+          respuesta.totalPaginas > 0
+        ) {
+          setPagina(respuesta.totalPaginas);
+          return;
+        }
+        setDatos(respuesta);
+        setError(null);
+      })
+      .catch(() => {
+        if (vigente)
+          setError("No se pudo cargar el historial. Verificá tu conexión.");
+      })
+      .finally(() => {
+        if (vigente) setCargandoLista(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [filtrosAplicados, pagina, recarga]);
+
+  const especialidades = useMemo<OpcionEspecialidad[]>(
+    () =>
+      [...(resumen?.porEspecialidad ?? [])].sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, "es"),
+      ),
+    [resumen],
   );
 
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(consultasFiltradas.length / CONSULTAS_POR_PAGINA),
-  );
+  const consultasPagina = datos?.consultas ?? [];
+  const total = datos?.total ?? 0;
+  const totalPaginas = Math.max(1, datos?.totalPaginas ?? 1);
   const paginaActual = Math.min(pagina, totalPaginas);
-  const consultasPagina = consultasFiltradas.slice(
-    (paginaActual - 1) * CONSULTAS_POR_PAGINA,
-    paginaActual * CONSULTAS_POR_PAGINA,
-  );
+  const conFiltros = hayFiltrosActivos(filtrosAplicados);
+  // Sin filtros y sin resultados: el paciente todavía no tiene consultas
+  const sinConsultas = datos !== null && !conFiltros && total === 0;
 
   function verDetalle(idConsulta: number) {
     setDetalle({ tipo: "cargando" });
@@ -277,14 +310,24 @@ export default function HistorialPage() {
 
   async function handleDescargarPDF() {
     // CA-4: sin consultas no se genera un archivo vacío
-    if (consultasFiltradas.length === 0) {
+    if (total === 0) {
       setAvisoPDF("No hay registros para exportar con los filtros actuales.");
       return;
     }
     setGenerandoPDF(true);
     setAvisoPDF(null);
     try {
-      await descargarHistorialPDF(consultasFiltradas, filtros);
+      // Mejora 3: el PDF lleva todas las consultas filtradas, no solo la página visible
+      const exportado = await triageService.exportarHistorial(filtrosAplicados);
+      await descargarHistorialPDF(
+        exportado.consultas,
+        describirFiltros(filtrosAplicados, especialidades),
+      );
+      if (exportado.truncado) {
+        setAvisoPDF(
+          `El PDF incluye las ${exportado.consultas.length} consultas más recientes de ${exportado.total}. Usá los filtros para elegir otro período.`,
+        );
+      }
     } catch {
       setAvisoPDF("No se pudo generar el PDF. Intentá de nuevo.");
     } finally {
@@ -311,14 +354,13 @@ export default function HistorialPage() {
       .finally(() => setEliminando(false));
 
     if (!eliminada) return;
-    setConsultas((prev) =>
-      prev.filter((c) => c.id_consulta !== aEliminar.id_consulta),
-    );
     setAEliminar(null);
     setAvisoEliminada(true);
+    setRecarga((n) => n + 1); // vuelve a pedir la página y el resumen
   }
 
-  if (cargando) {
+  // Primera carga: esqueleto de toda la página
+  if (datos === null && !error) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
@@ -355,7 +397,7 @@ export default function HistorialPage() {
           )}
 
           {/* Sin consultas */}
-          {!error && consultas.length === 0 && (
+          {!error && sinConsultas && (
             <div className="text-center py-16">
               <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-4" />
               <p className="text-gray-500 font-medium">
@@ -370,22 +412,22 @@ export default function HistorialPage() {
             </div>
           )}
 
-          {consultas.length > 0 && (
+          {datos !== null && !sinConsultas && (
             <>
               <HistorialFiltros
                 filtros={filtros}
                 especialidades={especialidades}
                 onChange={(nuevos) => {
                   setFiltros(nuevos);
-                  setPagina(1);
                   setAvisoPDF(null);
                 }}
               />
 
               <div className="flex items-center justify-between gap-4 mb-3">
                 <p className="text-xs text-gray-400">
-                  Mostrando {consultasFiltradas.length} de {consultas.length}{" "}
-                  consultas
+                  {conFiltros
+                    ? `${total} de ${resumen?.totalConsultas ?? total} consultas`
+                    : `${total} consultas`}
                   {totalPaginas > 1 &&
                     ` · página ${paginaActual} de ${totalPaginas}`}
                 </p>
@@ -425,7 +467,7 @@ export default function HistorialPage() {
               )}
 
               {/* Sin resultados con los filtros */}
-              {consultasFiltradas.length === 0 && (
+              {!cargandoLista && total === 0 && (
                 <div className="text-center py-12">
                   <SearchX className="w-10 h-10 text-gray-300 mx-auto mb-3" />
                   <p className="text-gray-500 font-medium">
@@ -433,10 +475,7 @@ export default function HistorialPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      setFiltros(FILTROS_VACIOS);
-                      setPagina(1);
-                    }}
+                    onClick={() => setFiltros(FILTROS_VACIOS)}
                     className="text-sm text-primary hover:underline mt-2"
                   >
                     Limpiar filtros
@@ -444,7 +483,10 @@ export default function HistorialPage() {
                 </div>
               )}
 
-              <div className="space-y-3">
+              {/* Mientras llega otra página u otro filtro, esqueleto en lugar de la lista */}
+              {cargandoLista && <EsqueletoFilas filas={4} />}
+
+              <div className={`space-y-3 ${cargandoLista ? "hidden" : ""}`}>
                 {consultasPagina.map((consulta) => {
                   const urgencia = consulta.nivel_urgencia;
                   const badge = urgencia ? ETIQUETA_URGENCIA[urgencia] : null;
@@ -519,7 +561,7 @@ export default function HistorialPage() {
                 })}
               </div>
 
-              {totalPaginas > 1 && (
+              {!cargandoLista && totalPaginas > 1 && (
                 <div className="flex items-center justify-center gap-3 mt-6 text-sm text-gray-500">
                   <button
                     type="button"
@@ -553,7 +595,7 @@ export default function HistorialPage() {
         abierto={detalle !== null}
         titulo="Detalle de la consulta"
         ancho="amplio"
-        onCerrar={() => setDetalle(null)}
+        onCerrar={cerrarDetalle}
       >
         {detalle?.tipo === "cargando" && (
           <p className="flex items-center justify-center gap-2 py-10 text-sm text-gray-400">

@@ -4,7 +4,7 @@ import { Filter, X } from "lucide-react";
 import { EstadoConsulta, NivelUrgencia } from "@/types";
 
 export interface FiltrosHistorial {
-  especialidad: string; // '' = todas
+  especialidad: string; // id de la especialidad; '' = todas
   urgencia: NivelUrgencia | "";
   estado: EstadoConsulta | "";
   desde: string; // 'YYYY-MM-DD' o ''
@@ -33,9 +33,15 @@ const OPCIONES_ESTADO: { valor: EstadoConsulta; texto: string }[] = [
   { valor: "cancelada", texto: "Cancelada" },
 ];
 
+/** Especialidad que aparece en el historial del paciente (viene de "Mi resumen") */
+export interface OpcionEspecialidad {
+  idEspecialidad: number;
+  nombre: string;
+}
+
 interface HistorialFiltrosProps {
   filtros: FiltrosHistorial;
-  especialidades: string[];
+  especialidades: OpcionEspecialidad[];
   onChange: (filtros: FiltrosHistorial) => void;
 }
 
@@ -87,8 +93,8 @@ export default function HistorialFiltros({
             className="input-field py-2"
           >
             <option value="">Todas</option>
-            {especialidades.map((nombre) => (
-              <option key={nombre} value={nombre}>
+            {especialidades.map(({ idEspecialidad, nombre }) => (
+              <option key={idEspecialidad} value={String(idEspecialidad)}>
                 {nombre}
               </option>
             ))}

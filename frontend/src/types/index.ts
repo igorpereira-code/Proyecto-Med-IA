@@ -71,6 +71,15 @@ export interface EspecialidadAlternativa {
   correspondencia: "alta" | "media";
 }
 
+/** Lo mínimo de una consulta vinculada: la anterior relacionada o una posterior (Mejora 3) */
+export interface ConsultaVinculada {
+  id_consulta: number;
+  fecha_consulta: string;
+  nivel_urgencia: NivelUrgencia | null;
+  estado: EstadoConsulta;
+  especialidad_sugerida: { nombre: string } | null;
+}
+
 export interface Consulta {
   id_consulta: number;
   descripcion_sintomas: string;
@@ -85,6 +94,58 @@ export interface Consulta {
   resumen_sintomas?: string | null; // HU-055
   especialidades_alternativas?: EspecialidadAlternativa[] | null; // HU-057
   correoEnviado?: boolean | null; // solo al completarse (HU-070); null = no corresponde enviar
+  // Mejora 3: relación con una consulta anterior (solo vienen en el detalle)
+  id_consulta_relacionada?: number | null;
+  explicacion_relacion?: string | null;
+  consulta_relacionada?: ConsultaVinculada | null;
+  consultas_posteriores?: ConsultaVinculada[];
+}
+// ─── Historial del paciente (Mejora 3) ────────────────────────────────────────
+
+/** Filtros del historial tal como viajan en la query; '' = sin filtro */
+export interface FiltrosHistorialApi {
+  especialidad: string; // id de la especialidad
+  urgencia: string;
+  estado: string;
+  desde: string; // 'AAAA-MM-DD'
+  hasta: string;
+}
+
+export interface HistorialPaginado {
+  consultas: Consulta[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
+export interface HistorialExportado {
+  consultas: Consulta[];
+  total: number;
+  truncado: boolean; // hay más de las que entran en el PDF
+}
+
+export interface ResumenHistorial {
+  totalConsultas: number;
+  totalCompletadas: number;
+  porEspecialidad: {
+    idEspecialidad: number;
+    nombre: string;
+    cantidad: number;
+  }[];
+  urgenciasPorMes: { mes: string; urgencias: Record<NivelUrgencia, number> }[]; // mes: 'AAAA-MM'
+  ultimaConsulta: {
+    id_consulta: number;
+    fecha_consulta: string;
+    nivel_urgencia: NivelUrgencia | null;
+    especialidad: { id_especialidad: number; nombre: string } | null;
+  } | null;
+  recurrencias: {
+    idEspecialidad: number;
+    nombre: string;
+    cantidad: number;
+    dias: number;
+  }[];
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
