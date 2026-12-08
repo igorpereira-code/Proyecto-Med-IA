@@ -40,9 +40,25 @@ export interface FiltrosHistorial {
   urgencia?: NivelUrgencia;
   estado?: EstadoConsulta;
 }
+/** Lo mínimo para mostrar y abrir una consulta vinculada (Mejora 3) */
+export const SELECT_CONSULTA_VINCULADA = {
+  id_consulta: true,
+  fecha_consulta: true,
+  nivel_urgencia: true,
+  estado: true,
+  oculta_paciente: true,
+  especialidad_sugerida: { select: { nombre: true } },
+} satisfies Prisma.ConsultaSelect;
 
 const INCLUDE_CONSULTA_COMPLETA = {
   especialidad_sugerida: true,
+  // Mejora 3: la consulta anterior con la que la IA la relacionó y las que vinieron después
+  consulta_relacionada: { select: SELECT_CONSULTA_VINCULADA },
+  consultas_posteriores: {
+    where: { oculta_paciente: false }, // HU-065 CA-4
+    orderBy: { fecha_consulta: "asc" },
+    select: SELECT_CONSULTA_VINCULADA,
+  },
   sintomas_extraidos: { orderBy: { relevancia: "desc" } },
   rondas: {
     orderBy: { numero_ronda: "asc" },
@@ -613,6 +629,15 @@ async function cargarConsultaCompleta(idConsulta: number) {
     include: INCLUDE_CONSULTA_COMPLETA,
   });
   if (!consulta) throw notFound("Consulta");
+
+  // Si el paciente ocultó la consulta anterior, tampoco se muestra el vínculo (HU-065 CA-4)
+  if (consulta.consulta_relacionada?.oculta_paciente) {
+    return {
+      ...consulta,
+      consulta_relacionada: null,
+      explicacion_relacion: null,
+    };
+  }
   return consulta;
 }
 
