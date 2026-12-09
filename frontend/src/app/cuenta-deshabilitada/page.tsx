@@ -32,11 +32,11 @@ export default function CuentaDeshabilitadaPage() {
             Tu cuenta fue deshabilitada
           </h1>
           <p className="text-sm text-gray-500 mt-2">
-            Un administrador desactivó tu cuenta, por eso no podés ingresar a
+            Un administrador desactivó tu cuenta, por eso no puedes ingresar a
             Med-IA.
           </p>
           <p className="text-sm text-gray-500 mt-2 mb-6">
-            Si creés que es un error, comunicate con el administrador para que
+            Si crees que es un error, comunícate con el administrador para que
             la reactive.
           </p>
           <a

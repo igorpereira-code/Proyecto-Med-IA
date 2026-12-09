@@ -55,13 +55,13 @@ function validar(f: Formulario): Errores {
   const telefono    = f.telefono_contacto.trim()
 
   if (nombre.length < MIN_NOMBRE || nombre.length > MAX_NOMBRE) {
-    errores.nombre = `Ingresá el nombre completo (${MIN_NOMBRE} a ${MAX_NOMBRE} caracteres).`
+    errores.nombre = `Ingresa el nombre completo (${MIN_NOMBRE} a ${MAX_NOMBRE} caracteres).`
   }
-  if (!correo)                         errores.correo = 'Ingresá el correo del médico.'
-  else if (!REGEX_CORREO.test(correo)) errores.correo = 'Ingresá un correo válido (ej. nombre@correo.com).'
+  if (!correo)                         errores.correo = 'Ingresa el correo del médico.'
+  else if (!REGEX_CORREO.test(correo)) errores.correo = 'Ingresa un correo válido (ej. nombre@correo.com).'
 
-  if (!f.id_especialidad) errores.id_especialidad = 'Seleccioná la especialidad del médico.' // HU-018 CA-2
-  if (!f.id_centro_salud) errores.id_centro_salud = 'Seleccioná el centro de salud.'
+  if (!f.id_especialidad) errores.id_especialidad = 'Selecciona la especialidad del médico.' // HU-018 CA-2
+  if (!f.id_centro_salud) errores.id_centro_salud = 'Selecciona el centro de salud.'
 
   if (descripcion.length < MIN_DESCRIPCION || descripcion.length > MAX_DESCRIPCION) {
     errores.descripcion_profesional = `La descripción debe tener entre ${MIN_DESCRIPCION} y ${MAX_DESCRIPCION} caracteres.`
@@ -69,7 +69,7 @@ function validar(f: Formulario): Errores {
   if (telefono.length < MIN_TELEFONO || telefono.length > MAX_TELEFONO) {
     errores.telefono_contacto = `El teléfono debe tener entre ${MIN_TELEFONO} y ${MAX_TELEFONO} caracteres.`
   } else if (!REGEX_TELEFONO.test(telefono)) {
-    errores.telefono_contacto = 'Usá solo números, espacios, guiones y "+".'
+    errores.telefono_contacto = 'Usa solo números, espacios, guiones y "+".'
   }
   return errores
 }
@@ -146,7 +146,7 @@ export default function MedicoForm({ medico, especialidades, centros, onCreado, 
         onCreado(await medicoService.crear(datos))
       }
     } catch (err) {
-      setError(mensajeDeError(err, 'No se pudo guardar el médico. Intentá de nuevo.'))
+      setError(mensajeDeError(err, 'No se pudo guardar el médico. Intenta de nuevo.'))
     } finally {
       setGuardando(false)
     }
@@ -224,7 +224,7 @@ export default function MedicoForm({ medico, especialidades, centros, onCreado, 
               disabled={guardando}
               className={clasesControl(Boolean(errores.id_especialidad))}
             >
-              <option value="">Seleccioná…</option>
+              <option value="">Selecciona…</option>
               {especialidadActualInactiva && (
                 <option value={especialidadActualInactiva.id_especialidad}>
                   {especialidadActualInactiva.nombre} (desactivada)
@@ -244,7 +244,7 @@ export default function MedicoForm({ medico, especialidades, centros, onCreado, 
               disabled={guardando}
               className={clasesControl(Boolean(errores.id_centro_salud))}
             >
-              <option value="">Seleccioná…</option>
+              <option value="">Selecciona…</option>
               {centros.map((c) => (
                 <option key={c.id_centro_salud} value={c.id_centro_salud}>{c.nombre}</option>
               ))}

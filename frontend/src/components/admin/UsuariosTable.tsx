@@ -133,7 +133,7 @@ export default function UsuariosTable({ usuarios, onUsuariosChange }: Props) {
         .response?.data?.message;
       setError(
         mensaje ??
-          `No se pudo cambiar el estado de ${usuario.nombre}. Intentá de nuevo.`,
+          `No se pudo cambiar el estado de ${usuario.nombre}. Intenta de nuevo.`,
       );
     } finally {
       setCambiando(null);

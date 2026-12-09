@@ -41,8 +41,9 @@ export default function CancelarConsulta({
   return (
     <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
       <p className="text-sm text-red-700">
-        ¿Seguro que querés cancelar? Se perderán las respuestas de esta consulta
-        y volverás al inicio. La consulta igual cuenta para tu límite de hoy.
+        ¿Seguro que quieres cancelar? Se perderán las respuestas de esta
+        consulta y volverás al inicio. La consulta igual cuenta para tu límite
+        de hoy.
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <button

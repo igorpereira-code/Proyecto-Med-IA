@@ -274,7 +274,7 @@ export default function HistorialPage() {
       })
       .catch(() => {
         if (vigente)
-          setError("No se pudo cargar el historial. Verificá tu conexión.");
+          setError("No se pudo cargar el historial. Verifica tu conexión.");
       })
       .finally(() => {
         if (vigente) setCargandoLista(false);
@@ -333,11 +333,11 @@ export default function HistorialPage() {
       );
       if (exportado.truncado) {
         setAvisoPDF(
-          `El PDF incluye las ${exportado.consultas.length} consultas más recientes de ${exportado.total}. Usá los filtros para elegir otro período.`,
+          `El PDF incluye las ${exportado.consultas.length} consultas más recientes de ${exportado.total}. Usa los filtros para elegir otro período.`,
         );
       }
     } catch {
-      setAvisoPDF("No se pudo generar el PDF. Intentá de nuevo.");
+      setAvisoPDF("No se pudo generar el PDF. Intenta de nuevo.");
     } finally {
       setGenerandoPDF(false);
     }
@@ -354,7 +354,7 @@ export default function HistorialPage() {
         setErrorEliminar(
           mensajeDeError(
             err,
-            "No se pudo eliminar la consulta. Intentá de nuevo.",
+            "No se pudo eliminar la consulta. Intenta de nuevo.",
           ),
         );
         return false;
@@ -409,10 +409,10 @@ export default function HistorialPage() {
             <div className="text-center py-16">
               <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-4" />
               <p className="text-gray-500 font-medium">
-                Aún no tenés consultas
+                Aún no tienes consultas
               </p>
               <p className="text-sm text-gray-400 mt-1 mb-6">
-                Realizá tu primera consulta para ver el historial aquí.
+                Realiza tu primera consulta para ver el historial aquí.
               </p>
               <Link href="/consulta" className="btn-primary px-6 py-2.5">
                 Iniciar consulta

@@ -65,7 +65,7 @@ function validar(
     experiencia !== "" &&
     (!Number.isInteger(anios) || anios < 0 || anios > MAX_EXPERIENCIA)
   ) {
-    errores.experiencia = `Ingresá un número entero de 0 a ${MAX_EXPERIENCIA}.`;
+    errores.experiencia = `Ingresa un número entero de 0 a ${MAX_EXPERIENCIA}.`;
   }
   if (
     descripcion.length < MIN_DESCRIPCION ||
@@ -76,7 +76,7 @@ function validar(
   if (telefono.length < MIN_TELEFONO || telefono.length > MAX_TELEFONO) {
     errores.telefono = `El teléfono debe tener entre ${MIN_TELEFONO} y ${MAX_TELEFONO} caracteres.`;
   } else if (!REGEX_TELEFONO.test(telefono)) {
-    errores.telefono = 'Usá solo números, espacios, guiones y "+".';
+    errores.telefono = 'Usa solo números, espacios, guiones y "+".';
   }
   return errores;
 }
@@ -157,15 +157,15 @@ function InterruptorDisponibilidad({
         </p>
         <p className="text-sm text-gray-500 mt-0.5">
           {disponible
-            ? "Aparecés en las sugerencias del triage según tu horario de atención."
-            : 'Aparecés al final de las sugerencias, marcado "En pausa". Usalo en vacaciones o licencias.'}
+            ? "Apareces en las sugerencias del triage según tu horario de atención."
+            : 'Apareces al final de las sugerencias, marcado "En pausa". Úsalo en vacaciones o licencias.'}
         </p>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={disponible}
-        aria-label="Recibir pacientes (desactivalo para ponerte en pausa)"
+        aria-label="Recibir pacientes (desactívalo para ponerte en pausa)"
         onClick={onCambiar}
         disabled={cambiando}
         className={`relative inline-flex h-8 w-14 flex-shrink-0 items-center rounded-full transition-colors
@@ -246,7 +246,7 @@ export default function MedicoPage() {
       setErrorPerfil(
         mensajeDeError(
           err,
-          "No se pudo cargar tu perfil de médico. Intentá de nuevo.",
+          "No se pudo cargar tu perfil de médico. Intenta de nuevo.",
         ),
       );
     } finally {
@@ -272,7 +272,7 @@ export default function MedicoPage() {
         tipo: "error",
         mensaje: mensajeDeError(
           err,
-          "No se pudo cambiar tu disponibilidad. Intentá de nuevo.",
+          "No se pudo cambiar tu disponibilidad. Intenta de nuevo.",
         ),
       });
     } finally {
@@ -335,7 +335,7 @@ export default function MedicoPage() {
         tipo: "error",
         mensaje: mensajeDeError(
           err,
-          "No se pudo guardar tu perfil. Intentá de nuevo.",
+          "No se pudo guardar tu perfil. Intenta de nuevo.",
         ),
       });
     } finally {
@@ -441,7 +441,7 @@ export default function MedicoPage() {
               <FilaDato icono={Stethoscope} etiqueta="Especialidad">
                 {especialidad.nombre}
                 <p className="text-xs font-normal text-gray-400 mt-0.5">
-                  La asigna el administrador. Si no es correcta, comunicate con
+                  La asigna el administrador. Si no es correcta, comunícate con
                   él.
                 </p>
               </FilaDato>
@@ -537,7 +537,7 @@ export default function MedicoPage() {
                   }}
                   maxLength={MAX_DESCRIPCION}
                   disabled={guardando}
-                  placeholder="Tu experiencia y las áreas que atendés"
+                  placeholder="Tu experiencia y las áreas que atiendes"
                   aria-invalid={Boolean(errores.descripcion)}
                   className={`input-field resize-none ${errores.descripcion ? "border-red-300 focus:ring-red-400" : ""}`}
                 />
@@ -649,7 +649,7 @@ export default function MedicoPage() {
 
               <fieldset>
                 <legend className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Idiomas en los que atendés
+                  Idiomas en los que atiendes
                 </legend>
                 <div className="flex flex-wrap gap-2">
                   {IDIOMAS_MEDICO.map((idioma) => {

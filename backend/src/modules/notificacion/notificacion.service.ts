@@ -20,7 +20,7 @@ const AVISO_NO_DIAGNOSTICO =
  *
  * Devuelve:
  *   true  → el correo se envió (o se imprimió en modo desarrollo)
- *   false → falló el envío: el frontend muestra "Podés ver tu resultado en el historial" (CA-2)
+ *   false → falló el envío: el frontend muestra "Puedes ver tu resultado en el historial" (CA-2)
  *   null  → no corresponde enviar: anónimo, desactivó los correos (CA-4) o la consulta no está completada
  *
  * Nunca lanza error: un problema con el correo no debe romper la confirmación de la consulta.

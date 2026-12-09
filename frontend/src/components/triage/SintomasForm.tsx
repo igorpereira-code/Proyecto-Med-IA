@@ -107,7 +107,7 @@ export default function SintomasForm({
           htmlFor="sintomas"
           className="block text-sm font-medium text-gray-700 mb-2"
         >
-          Describí tus síntomas
+          Describe tus síntomas
         </label>
         <textarea
           id="sintomas"
@@ -170,7 +170,7 @@ export default function SintomasForm({
             <p id="edad-ayuda" className="text-xs text-gray-400">
               {edadInvalida ? (
                 <span className="text-red-600">
-                  Ingresá una edad entre 0 y {EDAD_MAXIMA} años.
+                  Ingresa una edad entre 0 y {EDAD_MAXIMA} años.
                 </span>
               ) : (
                 <>
@@ -179,7 +179,7 @@ export default function SintomasForm({
                   {sugerirPerfil && (
                     <>
                       {" "}
-                      También podés guardar tu fecha de nacimiento en{" "}
+                      También puedes guardar tu fecha de nacimiento en{" "}
                       <Link
                         href="/perfil"
                         className="text-primary font-medium hover:underline"

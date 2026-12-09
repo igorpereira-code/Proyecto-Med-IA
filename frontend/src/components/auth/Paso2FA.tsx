@@ -45,7 +45,7 @@ export default function Paso2FA({
     } catch (err) {
       const mensaje = mensajeDeError(
         err,
-        "No se pudo verificar el código. Intentá de nuevo.",
+        "No se pudo verificar el código. Intenta de nuevo.",
       );
       // CA-4: desafío vencido o intentos agotados → volver a iniciar sesión
       if (codigoDeError(err) === "REINICIAR_LOGIN") {
@@ -74,7 +74,7 @@ export default function Paso2FA({
       </h1>
       <p className="text-sm text-gray-500 mt-1 mb-6">
         {usarRecuperacion
-          ? "Ingresá uno de los códigos de recuperación que guardaste al activar la verificación. Cada uno sirve una sola vez."
+          ? "Ingresa uno de los códigos de recuperación que guardaste al activar la verificación. Cada uno sirve una sola vez."
           : `Te enviamos un código de 6 dígitos a ${desafio.correo}. Vence en 10 minutos.`}
       </p>
 

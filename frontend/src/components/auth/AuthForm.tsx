@@ -74,9 +74,9 @@ function nivelFuerza(puntaje: number) {
 // ── Validaciones del lado del cliente ─────────────────────────────────────────
 
 function validarCorreo(correo: string): string | undefined {
-  if (!correo.trim()) return "Ingresá tu correo electrónico.";
+  if (!correo.trim()) return "Ingresa tu correo electrónico.";
   if (!REGEX_CORREO.test(correo.trim()))
-    return "Ingresá un correo electrónico válido (ej. nombre@correo.com).";
+    return "Ingresa un correo electrónico válido (ej. nombre@correo.com).";
   return undefined;
 }
 
@@ -84,7 +84,7 @@ function validarLogin(correo: string, password: string): ErroresLogin {
   const errores: ErroresLogin = {};
   const errorCorreo = validarCorreo(correo);
   if (errorCorreo) errores.correo = errorCorreo;
-  if (!password) errores.password = "Ingresá tu contraseña.";
+  if (!password) errores.password = "Ingresa tu contraseña.";
   return errores;
 }
 
@@ -98,7 +98,7 @@ function validarRegistro(datos: {
   const errores: ErroresRegistro = {};
 
   if (!datos.nombre.trim()) {
-    errores.nombre = "Ingresá tu nombre completo.";
+    errores.nombre = "Ingresa tu nombre completo.";
   } else if (datos.nombre.trim().length < MIN_LONGITUD_NOMBRE) {
     errores.nombre = `El nombre debe tener al menos ${MIN_LONGITUD_NOMBRE} caracteres.`;
   }
@@ -107,7 +107,7 @@ function validarRegistro(datos: {
   if (errorCorreo) errores.correo = errorCorreo;
 
   if (!datos.password) {
-    errores.password = "Ingresá una contraseña.";
+    errores.password = "Ingresa una contraseña.";
   } else if (
     datos.password.length < MIN_LONGITUD_PASSWORD ||
     !/[A-Za-z]/.test(datos.password) ||
@@ -117,13 +117,13 @@ function validarRegistro(datos: {
   }
 
   if (!datos.confirmar) {
-    errores.confirmar = "Confirmá tu contraseña.";
+    errores.confirmar = "Confirma tu contraseña.";
   } else if (datos.password !== datos.confirmar) {
     errores.confirmar = "Las contraseñas no coinciden.";
   }
 
   if (!datos.aceptaTerminos)
-    errores.terminos = "Debés aceptar los términos y condiciones.";
+    errores.terminos = "Debes aceptar los términos y condiciones.";
 
   return errores;
 }
@@ -311,7 +311,7 @@ export default function AuthForm({
       .login({ correo: correoLogin.trim(), password: passwordLogin })
       .catch((err) => {
         setError(
-          mensajeDeError(err, "Credenciales inválidas. Verificá tus datos."),
+          mensajeDeError(err, "Credenciales inválidas. Verifica tus datos."),
         );
         const sinVerificar = codigoDeError(err) === "CORREO_NO_VERIFICADO";
         setCorreoSinVerificar(sinVerificar ? correoLogin.trim() : null);
@@ -366,7 +366,7 @@ export default function AuthForm({
       })
       .catch((err) => {
         setError(
-          mensajeDeError(err, "Error al crear la cuenta. Intentá de nuevo."),
+          mensajeDeError(err, "Error al crear la cuenta. Intenta de nuevo."),
         );
         return null;
       })
@@ -445,7 +445,7 @@ export default function AuthForm({
           <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-green-700">
             {deVuelta
-              ? "¡Qué bueno verte de vuelta! Tu cuenta anterior se eliminó, así que creamos una nueva con tu correo. Te enviamos un correo para verificarla; mientras tanto, ya podés iniciar sesión."
+              ? "¡Qué bueno verte de vuelta! Tu cuenta anterior se eliminó, así que creamos una nueva con tu correo. Te enviamos un correo para verificarla; mientras tanto, ya puedes iniciar sesión."
               : "Tu cuenta fue creada correctamente. Te enviamos un correo para verificarla. Mientras tanto, ya puedes iniciar sesión."}
           </p>
         </div>
@@ -456,9 +456,9 @@ export default function AuthForm({
         <div className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4">
           <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-blue-800">
-            ¡Bienvenido a Med-IA! Tu cuenta de médico ya está lista. Iniciá
+            ¡Bienvenido a Med-IA! Tu cuenta de médico ya está lista. Inicia
             sesión con la contraseña temporal que te llegó por correo o con
-            Google, y después cambiala en Mi perfil.
+            Google, y después cámbiala en Mi perfil.
           </p>
         </div>
       )}
@@ -478,7 +478,7 @@ export default function AuthForm({
             tab === "login" &&
             (reenvioVerificacion === "enviado" ? (
               <p className="text-sm text-green-700 ml-6">
-                Te enviamos un enlace nuevo a {correoSinVerificar}. Revisá
+                Te enviamos un enlace nuevo a {correoSinVerificar}. Revisa
                 también la carpeta de spam.
               </p>
             ) : (
@@ -740,24 +740,24 @@ export default function AuthForm({
         <p className="text-center text-sm text-gray-400 mt-6">
           {tab === "login" ? (
             <>
-              ¿No tenés cuenta?{" "}
+              ¿No tienes cuenta?{" "}
               <button
                 type="button"
                 onClick={() => cambiarTab("registro")}
                 className="text-accent hover:underline font-medium"
               >
-                Registrate gratis
+                Regístrate gratis
               </button>
             </>
           ) : (
             <>
-              ¿Ya tenés cuenta?{" "}
+              ¿Ya tienes cuenta?{" "}
               <button
                 type="button"
                 onClick={() => cambiarTab("login")}
                 className="text-accent hover:underline font-medium"
               >
-                Iniciá sesión
+                Inicia sesión
               </button>
             </>
           )}

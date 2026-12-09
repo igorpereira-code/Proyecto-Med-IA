@@ -15,7 +15,7 @@ const CARACTERISTICAS = [
   {
     icono:       UserCheck,
     titulo:      'Médicos Sugeridos',
-    descripcion: 'Te mostramos profesionales disponibles según la especialidad que necesitás.',
+    descripcion: 'Te mostramos profesionales disponibles según la especialidad que necesitas.',
   },
   {
     icono:       ClipboardList,
@@ -47,7 +47,7 @@ export default function LandingPage() {
             Tu recepcionista clínico digital con Inteligencia Artificial
           </p>
           <p className="text-gray-500 max-w-lg mx-auto mb-10">
-            Describí tus síntomas y te orientamos hacia el especialista correcto.
+            Describe tus síntomas y te orientamos hacia el especialista correcto.
             Sin filas, sin confusión, sin diagnósticos.
           </p>
 

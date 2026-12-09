@@ -18,7 +18,7 @@ const CONFIGURACION_SEMAFORO: Record<NivelUrgencia, {
     fondo:       'bg-green-50',
     borde:       'border-green-400',
     etiqueta:    'Urgencia Baja',
-    descripcion: 'Podés programar una cita con normalidad. No requiere atención inmediata.',
+    descripcion: 'Puedes programar una cita con normalidad. No requiere atención inmediata.',
   },
   medio: {
     color:       'text-amber-700',
@@ -32,14 +32,14 @@ const CONFIGURACION_SEMAFORO: Record<NivelUrgencia, {
     fondo:       'bg-red-50',
     borde:       'border-red-500',
     etiqueta:    'Urgencia Alta',
-    descripcion: 'Buscá atención médica hoy. No postergues la consulta.',
+    descripcion: 'Busca atención médica hoy. No postergues la consulta.',
   },
   emergencia: {
     color:       'text-red-800',
     fondo:       'bg-red-100',
     borde:       'border-red-700',
     etiqueta:    'Emergencia',
-    descripcion: 'Dirigite a urgencias inmediatamente o llamá a emergencias.',
+    descripcion: 'Dirígete a urgencias inmediatamente o llama a emergencias.',
   },
 }
 

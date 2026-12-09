@@ -173,7 +173,7 @@ export default function AdminPage() {
         ...prev,
         cargando: false,
         error:
-          "No se pudieron cargar los datos del panel. Verificá tu conexión e intentá de nuevo.",
+          "No se pudieron cargar los datos del panel. Verifica tu conexión e intenta de nuevo.",
       }));
     }
   }, []);

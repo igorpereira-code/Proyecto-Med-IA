@@ -30,7 +30,7 @@ export default function PreferenciasCorreo({
       setError(
         mensajeDeError(
           err,
-          "No se pudo guardar tu preferencia. Intentá de nuevo.",
+          "No se pudo guardar tu preferencia. Intenta de nuevo.",
         ),
       );
     } finally {
@@ -45,7 +45,7 @@ export default function PreferenciasCorreo({
         Notificaciones por correo
       </h2>
       <p className="text-sm text-gray-500 mb-5">
-        Elegí si querés recibir el resumen de cada consulta en tu correo.
+        Elige si quieres recibir el resumen de cada consulta en tu correo.
       </p>
 
       <div className="flex items-center justify-between gap-4">

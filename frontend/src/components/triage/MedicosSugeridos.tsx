@@ -21,7 +21,7 @@ function avisoSinAtencionAhora(medicos: Sugerido[]): string | null {
   // Respuestas sin el estado calculado: el aviso de antes (HU-058 CA-2)
   if (medicos.some(({ medico }) => !medico.atencion)) {
     return medicos.every(({ medico }) => !medico.disponible)
-      ? "Ningún médico está disponible ahora; intentá más tarde."
+      ? "Ningún médico está disponible ahora; intenta más tarde."
       : null;
   }
   if (medicos.some(({ medico }) => medico.atencion?.estado === "atiende_ahora"))
@@ -40,8 +40,8 @@ function avisoSinAtencionAhora(medicos: Sugerido[]): string | null {
       ({ medico }) => medico.atencion?.estado === "en_pausa",
     );
     return todosEnPausa
-      ? "Por ahora estos médicos están en pausa (vacaciones o licencia). Comunicate con el centro de salud antes de ir."
-      : "Por ahora ninguno de estos médicos tiene un horario de atención activo. Comunicate con el centro de salud antes de ir.";
+      ? "Por ahora estos médicos están en pausa (vacaciones o licencia). Comunícate con el centro de salud antes de ir."
+      : "Por ahora ninguno de estos médicos tiene un horario de atención activo. Comunícate con el centro de salud antes de ir.";
   }
 
   const cuando = proximo.atencion.texto

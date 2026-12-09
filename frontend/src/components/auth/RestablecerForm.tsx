@@ -57,7 +57,7 @@ export default function RestablecerForm() {
       setError(
         mensajeDeError(
           err,
-          "No se pudo cambiar la contraseña. Intentá de nuevo.",
+          "No se pudo cambiar la contraseña. Intenta de nuevo.",
         ),
       );
     } finally {
@@ -89,7 +89,7 @@ export default function RestablecerForm() {
           >
             <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
             <p className="text-sm text-red-700">
-              El enlace no es válido. Pedí uno nuevo desde el inicio de sesión.
+              El enlace no es válido. Pide uno nuevo desde el inicio de sesión.
             </p>
           </div>
           <Link

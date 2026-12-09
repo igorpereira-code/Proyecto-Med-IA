@@ -79,7 +79,7 @@ export default function PreguntasIA({
           </p>
           {hayOpciones && (
             <p className="text-xs text-gray-500 mt-1">
-              Tocá la opción que corresponda. Si no sabés, elegí &quot;{RESPUESTA_NO_SE}&quot;.
+              Toca la opción que corresponda. Si no sabes, elige &quot;{RESPUESTA_NO_SE}&quot;.
             </p>
           )}
         </div>
@@ -117,7 +117,7 @@ export default function PreguntasIA({
             <p id={`pregunta-${pregunta.id_pr}`} className="text-sm font-medium text-gray-700 mb-2">
               {index + 1}. {pregunta.pregunta}
               {pregunta.tipo === 'opcion_multiple' && (
-                <span className="font-normal text-gray-400"> (podés elegir varias)</span>
+                <span className="font-normal text-gray-400"> (puedes elegir varias)</span>
               )}
             </p>
             <RespuestaPregunta

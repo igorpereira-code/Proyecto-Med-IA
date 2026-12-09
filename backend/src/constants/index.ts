@@ -34,7 +34,7 @@ export const MAX_MEDICOS_SUGERIDOS = 5;
 export const MAX_ESPECIALIDADES_ALTERNATIVAS = 2; // HU-057
 export const MAX_ITEMS_RESUMEN = 5; // HU-055: "Entendí que tienes: …"
 export const MENSAJE_IDIOMA_NO_SOPORTADO =
-  "Med-IA opera en español e inglés; por favor, reformulá tu consulta."; // HU-054
+  "Med-IA opera en español e inglés; por favor, reformula tu consulta."; // HU-054
 
 // Mejora 1 (triage guiado): preguntas con opciones. La respuesta se sigue guardando
 // como texto ("Sí", "7/10", "Fiebre, Náuseas", "Sí — desde ayer"); el frontend usa los mismos valores.

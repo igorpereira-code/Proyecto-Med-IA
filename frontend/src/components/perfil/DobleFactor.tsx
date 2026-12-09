@@ -49,7 +49,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     if (!password) {
-      setError("Ingresá tu contraseña para confirmar");
+      setError("Ingresa tu contraseña para confirmar");
       return;
     }
 
@@ -70,7 +70,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
       }
     } catch (err) {
       setError(
-        mensajeDeError(err, "No se pudo guardar el cambio. Intentá de nuevo."),
+        mensajeDeError(err, "No se pudo guardar el cambio. Intenta de nuevo."),
       );
     } finally {
       setGuardando(false);
@@ -89,7 +89,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
   function descargar() {
     const contenido = [
       "Med-IA: códigos de recuperación de la verificación en dos pasos",
-      "Cada código sirve una sola vez. Guardalos en un lugar seguro.",
+      "Cada código sirve una sola vez. Guárdalos en un lugar seguro.",
       "",
       ...codigos,
     ].join("\n");
@@ -149,7 +149,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
       <Modal
         abierto={paso === "confirmar"}
         titulo={`${accion} la verificación en dos pasos`}
-        subtitulo="Por seguridad, confirmá tu contraseña"
+        subtitulo="Por seguridad, confirma tu contraseña"
         onCerrar={cerrar}
         bloqueado={guardando}
         pie={
@@ -238,7 +238,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
       {/* Paso 2: mostrar los códigos de recuperación UNA sola vez */}
       <Modal
         abierto={paso === "codigos"}
-        titulo="Guardá tus códigos de recuperación"
+        titulo="Guarda tus códigos de recuperación"
         subtitulo="Esta es la única vez que los vas a ver"
         onCerrar={cerrar}
         bloqueado={!guardados}
@@ -257,7 +257,7 @@ export default function DobleFactor({ activo, onCambio }: DobleFactorProps) {
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600">
-            Si no tenés acceso a tu correo, podés iniciar sesión con uno de
+            Si no tienes acceso a tu correo, puedes iniciar sesión con uno de
             estos códigos. Cada uno sirve una sola vez.
           </p>
           <ul className="grid grid-cols-2 gap-2 bg-gray-50 border border-gray-200 rounded-xl p-4">

@@ -57,7 +57,7 @@ export default function CredencialesMedico({ resultado, onCerrar }: Credenciales
       <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mt-4">
         {correoEnviado
           ? 'También le enviamos estas credenciales a su correo. '
-          : 'No se pudo enviar el correo con las credenciales: entregáselas vos. '}
+          : 'No se pudo enviar el correo con las credenciales: entrégaselas tú. '}
         Esta contraseña no se volverá a mostrar; pedile al médico que la cambie desde
         &quot;Mi Perfil&quot; al ingresar.
       </p>

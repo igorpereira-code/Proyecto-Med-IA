@@ -139,7 +139,7 @@ export default function ConfirmarConsulta({ consulta, cargando, onConfirmar, onE
             ))}
           </ul>
           <p className="text-xs text-gray-400 mt-2">
-            Si corregís una respuesta, volvemos a analizar tu consulta sin descontar otra.
+            Si corriges una respuesta, volvemos a analizar tu consulta sin descontar otra.
           </p>
         </div>
       )}

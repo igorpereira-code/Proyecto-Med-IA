@@ -20,7 +20,7 @@ function cargarImagen(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const imagen = new Image()
     imagen.onload = () => resolve(imagen)
-    imagen.onerror = () => reject(new Error('No se pudo leer la imagen. Probá con otro archivo.'))
+    imagen.onerror = () => reject(new Error('No se pudo leer la imagen. Prueba con otro archivo.'))
     imagen.src = url
   })
 }
@@ -55,7 +55,7 @@ export async function recortarFotoPerfil(archivo: File): Promise<string> {
       const dataUrl = canvas.toDataURL('image/jpeg', calidad)
       if (bytesDeDataUrl(dataUrl) <= MAX_BYTES_RESULTADO) return dataUrl
     }
-    throw new Error('No se pudo reducir la foto lo suficiente. Probá con otra imagen.')
+    throw new Error('No se pudo reducir la foto lo suficiente. Prueba con otra imagen.')
   } finally {
     URL.revokeObjectURL(url)
   }

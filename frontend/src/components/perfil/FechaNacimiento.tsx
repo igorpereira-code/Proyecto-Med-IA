@@ -50,7 +50,7 @@ export default function FechaNacimiento({
     if (nueva && (nueva > hoy || nueva < minima)) {
       setAlerta({
         tipo: "error",
-        mensaje: `Ingresá una fecha de nacimiento real (no futura ni de hace más de ${EDAD_MAXIMA} años).`,
+        mensaje: `Ingresa una fecha de nacimiento real (no futura ni de hace más de ${EDAD_MAXIMA} años).`,
       });
       return;
     }
@@ -64,7 +64,7 @@ export default function FechaNacimiento({
           tipo: "error",
           mensaje: mensajeDeError(
             err,
-            "No se pudo guardar tu fecha de nacimiento. Intentá de nuevo.",
+            "No se pudo guardar tu fecha de nacimiento. Intenta de nuevo.",
           ),
         });
         return null;
@@ -78,7 +78,7 @@ export default function FechaNacimiento({
       tipo: "exito",
       mensaje: nueva
         ? "Listo. Med-IA va a usar tu edad en tus próximas consultas."
-        : "Quitamos tu fecha de nacimiento. Podés indicar tu edad en cada consulta.",
+        : "Quitamos tu fecha de nacimiento. Puedes indicar tu edad en cada consulta.",
     });
   }
 
@@ -96,7 +96,7 @@ export default function FechaNacimiento({
       </h2>
       <p className="text-sm text-gray-500 mb-5">
         Med-IA usa tu edad para orientarte mejor (por ejemplo, Pediatría para
-        menores de 14 años). Así no tenés que indicarla en cada consulta.
+        menores de 14 años). Así no tienes que indicarla en cada consulta.
       </p>
 
       <form
@@ -150,7 +150,7 @@ export default function FechaNacimiento({
 
       {fechaNacimiento && sinCambios && (
         <p className="text-xs text-gray-400 mt-3">
-          Tenés {calcularEdad(fechaNacimiento)} años según tu perfil.
+          Tienes {calcularEdad(fechaNacimiento)} años según tu perfil.
         </p>
       )}
 

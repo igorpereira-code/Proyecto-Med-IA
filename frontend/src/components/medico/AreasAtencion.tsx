@@ -112,7 +112,7 @@ export default function AreasAtencion({
         </p>
       </div>
       <p className="text-xs text-gray-400 mt-1">
-        Escribí síntomas o motivos que atendés, por ejemplo: dolor de cabeza,
+        Escribe síntomas o motivos que atiendes, por ejemplo: dolor de cabeza,
         mareos.
       </p>
     </div>

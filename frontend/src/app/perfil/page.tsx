@@ -164,7 +164,7 @@ export default function PerfilPage() {
     } catch {
       // Sin esto la página quedaba cargando indefinidamente si el backend fallaba
       setErrorPerfil(
-        "No se pudo cargar tu perfil. Verificá tu conexión e intentá de nuevo.",
+        "No se pudo cargar tu perfil. Verifica tu conexión e intenta de nuevo.",
       );
     } finally {
       setCargandoPerfil(false);

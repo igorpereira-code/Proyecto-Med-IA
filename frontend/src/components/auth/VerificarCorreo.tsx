@@ -32,7 +32,7 @@ export default function VerificarCorreo() {
     e.preventDefault();
     const limpio = correo.trim();
     if (!REGEX_CORREO.test(limpio)) {
-      setErrorCorreo("Ingresá un correo electrónico válido");
+      setErrorCorreo("Ingresa un correo electrónico válido");
       return;
     }
     setErrorCorreo(null);
@@ -43,7 +43,7 @@ export default function VerificarCorreo() {
       .then(() => true)
       .catch((err) => {
         setErrorCorreo(
-          mensajeDeError(err, "No se pudo enviar el enlace. Intentá de nuevo."),
+          mensajeDeError(err, "No se pudo enviar el enlace. Intenta de nuevo."),
         );
         return false;
       });
@@ -71,7 +71,7 @@ export default function VerificarCorreo() {
         setMensaje(
           mensajeDeError(
             err,
-            "No se pudo verificar tu correo. Intentá de nuevo.",
+            "No se pudo verificar tu correo. Intenta de nuevo.",
           ),
         );
       });
@@ -126,7 +126,7 @@ export default function VerificarCorreo() {
               className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl p-3 text-left"
             >
               Si la cuenta existe y falta verificarla, te enviamos un enlace
-              nuevo. Revisá también la carpeta de spam.
+              nuevo. Revisa también la carpeta de spam.
             </p>
           ) : (
             <form
@@ -138,7 +138,7 @@ export default function VerificarCorreo() {
                 htmlFor="verificar-correo"
                 className="block text-sm font-medium text-gray-700"
               >
-                Pedí un enlace nuevo
+                Pide un enlace nuevo
               </label>
               <input
                 id="verificar-correo"

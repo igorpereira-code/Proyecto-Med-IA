@@ -19,7 +19,7 @@ const LIMITE_MINIMO = 1;
 const LIMITE_MAXIMO = 100; // mismo tope que valida el backend
 
 function validarLimite(texto: string): string | null {
-  if (!texto.trim()) return "Ingresá un número";
+  if (!texto.trim()) return "Ingresa un número";
   const numero = Number(texto);
   if (!Number.isInteger(numero)) return "Debe ser un número entero";
   if (numero < LIMITE_MINIMO || numero > LIMITE_MAXIMO) {
@@ -58,7 +58,7 @@ export default function ConfiguracionPanel() {
       setErrorCarga(
         mensajeDeError(
           err,
-          "No se pudo cargar la configuración. Intentá de nuevo.",
+          "No se pudo cargar la configuración. Intenta de nuevo.",
         ),
       );
     } finally {
@@ -97,7 +97,7 @@ export default function ConfiguracionPanel() {
       setExito(true);
     } catch (err) {
       setErrorGuardar(
-        mensajeDeError(err, "No se pudo guardar el cambio. Intentá de nuevo."),
+        mensajeDeError(err, "No se pudo guardar el cambio. Intenta de nuevo."),
       );
     } finally {
       setGuardando(false);
@@ -169,9 +169,9 @@ export default function ConfiguracionPanel() {
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-xl p-3">
               <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-blue-800">
-                El cambio rige de inmediato. Las consultas que cada paciente ya
-                hizo hoy siguen contando: si bajás el límite por debajo de esa
-                cantidad, podrá volver a consultar mañana.
+                El cambio se aplica de inmediato. Las consultas que cada
+                paciente ya hizo hoy siguen contando: si bajas el límite por
+                debajo de esa cantidad, podrá volver a consultar mañana.
               </p>
             </div>
 

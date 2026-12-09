@@ -118,7 +118,7 @@ export default function HorarioSemanal({
           tipo: "error",
           mensaje: mensajeDeError(
             err,
-            "No se pudo guardar tu horario. Intentá de nuevo.",
+            "No se pudo guardar tu horario. Intenta de nuevo.",
           ),
         });
         return null;
@@ -131,7 +131,7 @@ export default function HorarioSemanal({
     setAlerta({
       tipo: "exito",
       mensaje: actualizado.horarios?.length
-        ? "Tu horario se guardó. Los pacientes ya ven cuándo atendés."
+        ? "Tu horario se guardó. Los pacientes ya ven cuándo atiendes."
         : "Quitaste tu horario. Vas a aparecer al final de las sugerencias hasta que cargues uno.",
     });
   }
@@ -149,7 +149,7 @@ export default function HorarioSemanal({
             </h3>
             <p className="text-xs text-gray-400">
               En hora de Bolivia. Med-IA no agenda citas: solo informa cuándo
-              atendés.
+              atiendes.
             </p>
           </div>
         </div>
@@ -161,7 +161,7 @@ export default function HorarioSemanal({
                      text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Copy className="w-3.5 h-3.5" />
-          Copiar el lunes a martes–viernes
+          Repetir el lunes de martes a viernes
         </button>
       </div>
 

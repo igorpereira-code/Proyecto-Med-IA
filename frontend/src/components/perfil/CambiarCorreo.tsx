@@ -31,15 +31,15 @@ export default function CambiarCorreo({
     const limpio = correo.trim();
 
     if (!REGEX_CORREO.test(limpio)) {
-      setAlerta({ tipo: "error", mensaje: "Ingresá un correo electrónico válido." });
+      setAlerta({ tipo: "error", mensaje: "Ingresa un correo electrónico válido." });
       return;
     }
     if (limpio.toLowerCase() === correoActual.toLowerCase()) {
-      setAlerta({ tipo: "error", mensaje: "Es el mismo correo que ya tenés." });
+      setAlerta({ tipo: "error", mensaje: "Es el mismo correo que ya tienes." });
       return;
     }
     if (!contrasena) {
-      setAlerta({ tipo: "error", mensaje: "Ingresá tu contraseña actual para confirmar." });
+      setAlerta({ tipo: "error", mensaje: "Ingresa tu contraseña actual para confirmar." });
       return;
     }
 
@@ -50,7 +50,7 @@ export default function CambiarCorreo({
       .catch((err) => {
         setAlerta({
           tipo: "error",
-          mensaje: mensajeDeError(err, "No se pudo cambiar el correo. Intentá de nuevo."),
+          mensaje: mensajeDeError(err, "No se pudo cambiar el correo. Intenta de nuevo."),
         });
         return null;
       })
@@ -62,7 +62,7 @@ export default function CambiarCorreo({
     setContrasena("");
     setAlerta({
       tipo: "exito",
-      mensaje: `Listo. Desde ahora iniciás sesión con ${actualizado.correo}.`, // CA-3
+      mensaje: `Listo. Desde ahora inicias sesión con ${actualizado.correo}.`, // CA-3
     });
   }
 
@@ -77,7 +77,7 @@ export default function CambiarCorreo({
             Cambiar correo
           </h3>
           <p className="text-xs text-gray-400">
-            Es el correo con el que iniciás sesión
+            Es el correo con el que inicias sesión
           </p>
         </div>
       </div>
@@ -120,7 +120,7 @@ export default function CambiarCorreo({
               setContrasena(e.target.value);
               setAlerta(null);
             }}
-            placeholder="Para confirmar que sos vos"
+            placeholder="Para confirmar que eres tú"
             className="input-field"
             autoComplete="current-password"
           />

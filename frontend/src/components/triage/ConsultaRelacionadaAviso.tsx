@@ -55,7 +55,7 @@ export default function ConsultaRelacionadaAviso({
           <p>{consulta.explicacion_relacion}</p>
         )}
         <p className="text-xs text-sky-700">
-          Si los síntomas se repiten, contáselo al médico que te atienda.
+          Si los síntomas se repiten, cuéntaselo al médico que te atienda.
         </p>
         <Link
           href={`/historial?consulta=${anterior.id_consulta}`}

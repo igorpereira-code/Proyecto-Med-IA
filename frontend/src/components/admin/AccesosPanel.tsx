@@ -309,12 +309,12 @@ export default function AccesosPanel() {
       );
       if (total > accesos.length) {
         setAviso(
-          `Se exportaron los ${accesos.length} accesos más recientes de ${total}. Acotá las fechas para incluir el resto.`,
+          `Se exportaron los ${accesos.length} accesos más recientes de ${total}. Elige un rango de fechas más corto para incluir el resto.`,
         );
       }
     } catch (err) {
       setAviso(
-        mensajeDeError(err, "No se pudo generar el archivo. Intentá de nuevo."),
+        mensajeDeError(err, "No se pudo generar el archivo. Intenta de nuevo."),
       );
     } finally {
       setExportando(false);

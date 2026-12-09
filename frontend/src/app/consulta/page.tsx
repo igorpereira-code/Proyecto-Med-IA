@@ -35,19 +35,19 @@ function determinarEtapa(consulta: Consulta): EtapaConsulta {
 }
 
 const TITULOS: Record<EtapaConsulta, string> = {
-  sintomas: "¿Cómo te sentís hoy?",
+  sintomas: "¿Cómo te sientes hoy?",
   preguntas: "Un par de preguntas más",
-  confirmacion: "Revisá lo que entendimos",
+  confirmacion: "Revisa lo que entendimos",
   resultado: "Resultado de tu consulta",
 };
 
 const SUBTITULOS: Record<EtapaConsulta, string> = {
   sintomas:
-    "Describí tus síntomas en lenguaje natural, sin necesidad de términos médicos.",
+    "Describe tus síntomas con tus propias palabras, sin necesidad de términos médicos.",
   preguntas: "Necesitamos un poco más de información para orientarte mejor.",
   confirmacion:
-    "Confirmá que esté todo bien antes de ver el resultado. Podés corregir cualquier respuesta.",
-  resultado: "Basándonos en lo que describiste, esto es lo que encontramos.",
+    "Confirma que esté todo bien antes de ver el resultado. Puedes corregir cualquier respuesta.",
+  resultado: "Según lo que nos contaste, esto es lo que encontramos.",
 };
 
 const PASOS: EtapaConsulta[] = ["sintomas", "preguntas", "confirmacion", "resultado"];
@@ -119,7 +119,7 @@ export default function ConsultaPage() {
   async function handleIniciarConsulta(descripcion: string, edad?: number) {
     await ejecutar(
       () => triageService.iniciarConsulta(descripcion, edad),
-      "Error al iniciar la consulta. Intentá de nuevo.",
+      "Error al iniciar la consulta. Intenta de nuevo.",
     );
     cargarContador(); // también si falló: un 429 actualiza el aviso de límite
   }
@@ -136,7 +136,7 @@ export default function ConsultaPage() {
           rondaActiva.id_ronda,
           respuestas,
         ),
-      "Error al enviar las respuestas. Intentá de nuevo.",
+      "Error al enviar las respuestas. Intenta de nuevo.",
     );
   }
 
@@ -144,7 +144,7 @@ export default function ConsultaPage() {
     if (!consulta) return false;
     const resultado = await ejecutar(
       () => triageService.editarRespuesta(consulta.id_consulta, idPr, respuesta),
-      "No se pudo corregir la respuesta. Intentá de nuevo.",
+      "No se pudo corregir la respuesta. Intenta de nuevo.",
     );
     return resultado !== null;
   }
@@ -153,7 +153,7 @@ export default function ConsultaPage() {
     if (!consulta) return;
     await ejecutar(
       () => triageService.confirmarConsulta(consulta.id_consulta),
-      "No se pudo confirmar la consulta. Intentá de nuevo.",
+      "No se pudo confirmar la consulta. Intenta de nuevo.",
     );
   }
 
@@ -161,7 +161,7 @@ export default function ConsultaPage() {
     if (!consulta) return;
     const resultado = await ejecutar(
       () => triageService.reiniciarConsulta(consulta.id_consulta, descripcion),
-      "No se pudo reiniciar la consulta. Intentá de nuevo.",
+      "No se pudo reiniciar la consulta. Intenta de nuevo.",
     );
     if (resultado) setReiniciando(false);
   }
@@ -183,7 +183,7 @@ export default function ConsultaPage() {
       .then(() => true)
       .catch((err) => {
         setError(
-          mensajeDeError(err, "No se pudo cancelar la consulta. Intentá de nuevo."),
+          mensajeDeError(err, "No se pudo cancelar la consulta. Intenta de nuevo."),
         );
         return false;
       });
@@ -246,7 +246,7 @@ export default function ConsultaPage() {
             </h1>
             <p className="text-gray-500 mt-2">
               {reiniciando
-                ? "Describí otra vez tus síntomas. No se descuenta otra consulta."
+                ? "Describe otra vez tus síntomas. No se descuenta otra consulta."
                 : SUBTITULOS[etapa]}
             </p>
           </div>

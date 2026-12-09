@@ -67,7 +67,7 @@ export default function EspecialidadForm({ especialidad, onGuardada, onCerrar }:
       }
     } catch (err) {
       // HU-023 CA-2: el backend responde 409 con un mensaje claro si el nombre ya existe
-      setError(mensajeDeError(err, 'No se pudo guardar la especialidad. Intentá de nuevo.'))
+      setError(mensajeDeError(err, 'No se pudo guardar la especialidad. Intenta de nuevo.'))
     } finally {
       setGuardando(false)
     }

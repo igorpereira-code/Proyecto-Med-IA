@@ -15,14 +15,14 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
   {
     titulo: "Qué es Med-IA",
     parrafos: [
-      "Med-IA es un proyecto académico de la materia Taller de Sistemas de Información (Universidad Católica Boliviana). Orienta a qué especialidad médica acudir según los síntomas que describís. No hace diagnósticos ni reemplaza la consulta con un profesional de la salud.",
+      "Med-IA es un proyecto académico de la materia Taller de Sistemas de Información (Universidad Católica Boliviana). Orienta a qué especialidad médica acudir según los síntomas que describes. No hace diagnósticos ni reemplaza la consulta con un profesional de la salud.",
     ],
   },
   {
     titulo: "Qué datos usamos",
     parrafos: [
-      "Datos de tu cuenta: nombre, correo electrónico, contraseña (guardada cifrada, nunca en texto plano) y, si la indicás, tu fecha de nacimiento.",
-      "Si ingresás con Google, recibimos solo tu nombre y tu correo, que Google ya verificó. No accedemos a tus contactos, archivos ni a ningún otro dato de tu cuenta de Google.",
+      "Datos de tu cuenta: nombre, correo electrónico, contraseña (guardada cifrada, nunca en texto plano) y, si la indicas, tu fecha de nacimiento.",
+      "Si ingresas con Google, recibimos solo tu nombre y tu correo, que Google ya verificó. No accedemos a tus contactos, archivos ni a ningún otro dato de tu cuenta de Google.",
       "Tus consultas: la descripción de síntomas, las respuestas a las preguntas de seguimiento y el resultado (especialidad sugerida, nivel de urgencia y médicos recomendados).",
       "Datos de seguridad: fecha, hora y dirección IP de cada inicio de sesión, y registro de los correos que te enviamos.",
     ],
@@ -31,7 +31,7 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
     titulo: "Para qué los usamos",
     parrafos: [
       "Para darte el servicio: analizar tus síntomas, sugerirte una especialidad y médicos, y guardar tu historial.",
-      "Para enviarte correos necesarios: verificar tu cuenta, recuperar tu contraseña, códigos de verificación y, si lo tenés activado en tu perfil, el resumen de tus consultas.",
+      "Para enviarte correos necesarios: verificar tu cuenta, recuperar tu contraseña, códigos de verificación y, si lo tienes activado en tu perfil, el resumen de tus consultas.",
       "Para proteger tu cuenta: detectar intentos de acceso sospechosos y bloquear accesos indebidos.",
       "No vendemos ni compartimos tus datos con fines publicitarios.",
     ],
@@ -45,13 +45,13 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
   {
     titulo: "Cuánto tiempo los conservamos",
     parrafos: [
-      "Mientras tu cuenta esté activa. Podés eliminar consultas de tu historial y eliminar tu cuenta desde tu perfil: en ese caso dejan de estar visibles para vos y tus datos personales se anonimizan. Por normas de seguridad y auditoría, los registros no se borran físicamente de la base de datos.",
+      "Mientras tu cuenta esté activa. Puedes eliminar consultas de tu historial y eliminar tu cuenta desde tu perfil: en ese caso dejan de estar visibles para ti y tus datos personales se anonimizan. Por normas de seguridad y auditoría, los registros no se borran físicamente de la base de datos.",
     ],
   },
   {
     titulo: "Tus derechos",
     parrafos: [
-      "Podés ver y corregir tus datos en tu perfil, desactivar los correos de resumen y eliminar tu cuenta. Para cualquier otra consulta sobre tus datos, escribinos al correo de contacto.",
+      "Puedes ver y corregir tus datos en tu perfil, desactivar los correos de resumen y eliminar tu cuenta. Para cualquier otra consulta sobre tus datos, escríbenos al correo de contacto.",
     ],
   },
 ];

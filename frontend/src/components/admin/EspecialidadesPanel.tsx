@@ -35,7 +35,7 @@ export default function EspecialidadesPanel({ onDatosCambiados }: Especialidades
       setEspecialidades(listaEspecialidades)
       setMedicos(listaMedicos)
     } catch (err) {
-      setError(mensajeDeError(err, 'No se pudieron cargar las especialidades. Intentá de nuevo.'))
+      setError(mensajeDeError(err, 'No se pudieron cargar las especialidades. Intenta de nuevo.'))
     } finally {
       setCargando(false)
     }
@@ -66,7 +66,7 @@ export default function EspecialidadesPanel({ onDatosCambiados }: Especialidades
       setAEliminar(null)
       onDatosCambiados?.()
     } catch (err) {
-      setErrorEliminar(mensajeDeError(err, 'No se pudo eliminar la especialidad. Intentá de nuevo.'))
+      setErrorEliminar(mensajeDeError(err, 'No se pudo eliminar la especialidad. Intenta de nuevo.'))
     } finally {
       setEliminando(false)
     }

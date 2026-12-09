@@ -5,7 +5,7 @@
 export function mensajeDeError(err: unknown, porDefecto: string): string {
   const error = err as { response?: { data?: { message?: string } } };
   if (!error?.response)
-    return "No se pudo conectar con el servidor. Verificá tu conexión e intentá de nuevo.";
+    return "No se pudo conectar con el servidor. Verifica tu conexión e intenta de nuevo.";
   return error.response.data?.message ?? porDefecto;
 }
 

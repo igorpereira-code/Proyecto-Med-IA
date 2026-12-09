@@ -53,7 +53,7 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
       setEspecialidades(listaEspecialidades)
       setCentros(listaCentros)
     } catch (err) {
-      setError(mensajeDeError(err, 'No se pudieron cargar los médicos. Intentá de nuevo.'))
+      setError(mensajeDeError(err, 'No se pudieron cargar los médicos. Intenta de nuevo.'))
     } finally {
       setCargando(false)
     }
@@ -112,7 +112,7 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
       setACambiar(null)
       onDatosCambiados?.()
     } catch (err) {
-      setErrorEstado(mensajeDeError(err, 'No se pudo cambiar el estado del médico. Intentá de nuevo.'))
+      setErrorEstado(mensajeDeError(err, 'No se pudo cambiar el estado del médico. Intenta de nuevo.'))
     } finally {
       setCambiando(false)
     }
@@ -210,7 +210,7 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
         <div className="py-16 text-center text-gray-400 px-4">
           <Stethoscope className="w-10 h-10 mx-auto mb-3 opacity-30" />
           <p className="text-sm">Todavía no hay médicos registrados.</p>
-          <p className="text-xs mt-1">Registrá el primero para que aparezca en las sugerencias del triage.</p>
+          <p className="text-xs mt-1">Registra el primero para que aparezca en las sugerencias del triage.</p>
         </div>
       ) : medicosFiltrados.length === 0 ? (
         <div className="py-12 text-center text-gray-400 px-4">
@@ -342,7 +342,7 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
           aCambiar?.usuario.activo ? (
             <>
               <p><strong>{aCambiar.usuario.nombre}</strong> dejará de aparecer en las sugerencias del triage y no podrá iniciar sesión.</p>
-              <p>Las consultas donde ya fue sugerido no cambian, y podés reactivarlo cuando quieras.</p>
+              <p>Las consultas donde ya fue sugerido no cambian, y puedes reactivarlo cuando quieras.</p>
             </>
           ) : (
             <p><strong>{aCambiar?.usuario.nombre}</strong> podrá iniciar sesión y volverá a aparecer como disponible en las sugerencias.</p>

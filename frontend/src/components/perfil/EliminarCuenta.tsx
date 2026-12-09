@@ -35,7 +35,7 @@ export default function EliminarCuenta() {
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     if (!password) {
-      setError("Ingresá tu contraseña para confirmar");
+      setError("Ingresa tu contraseña para confirmar");
       return;
     }
 
@@ -47,7 +47,7 @@ export default function EliminarCuenta() {
       router.replace("/cuenta-eliminada");
     } catch (err) {
       setError(
-        mensajeDeError(err, "No se pudo eliminar la cuenta. Intentá de nuevo."),
+        mensajeDeError(err, "No se pudo eliminar la cuenta. Intenta de nuevo."),
       );
       setEliminando(false);
     }
@@ -138,7 +138,7 @@ export default function EliminarCuenta() {
               htmlFor="password-eliminar"
               className="block text-sm font-medium text-gray-700 mb-1.5"
             >
-              Ingresá tu contraseña para confirmar
+              Ingresa tu contraseña para confirmar
             </label>
             <div className="relative">
               <input

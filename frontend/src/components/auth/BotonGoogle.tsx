@@ -22,7 +22,7 @@ export default function BotonGoogle() {
       if (errorOAuth) throw errorOAuth;
       // Si no hubo error, el navegador ya se está yendo a Google
     } catch {
-      setError("No se pudo abrir Google. Intentá de nuevo.");
+      setError("No se pudo abrir Google. Intenta de nuevo.");
       setRedirigiendo(false);
     }
   }

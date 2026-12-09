@@ -140,7 +140,7 @@ export default function ResumenParaMedicoPDF({
       </button>
       {error && (
         <p role="alert" className="text-xs text-red-600">
-          No se pudo generar el PDF. Intentá de nuevo.
+          No se pudo generar el PDF. Intenta de nuevo.
         </p>
       )}
     </div>

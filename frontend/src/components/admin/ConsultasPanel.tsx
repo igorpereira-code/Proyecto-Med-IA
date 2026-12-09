@@ -133,7 +133,7 @@ export default function ConsultasPanel() {
         setError(
           mensajeDeError(
             err,
-            "No se pudieron cargar las consultas. Intentá de nuevo.",
+            "No se pudieron cargar las consultas. Intenta de nuevo.",
           ),
         );
       }
@@ -217,12 +217,12 @@ export default function ConsultasPanel() {
 
       if (total > consultas.length) {
         setAvisoExportacion(
-          `Se exportaron las ${consultas.length} consultas más recientes de ${total}. Acotá las fechas para incluir el resto.`,
+          `Se exportaron las ${consultas.length} consultas más recientes de ${total}. Elige un rango de fechas más corto para incluir el resto.`,
         );
       }
     } catch (err) {
       setAvisoExportacion(
-        mensajeDeError(err, "No se pudo generar el archivo. Intentá de nuevo."),
+        mensajeDeError(err, "No se pudo generar el archivo. Intenta de nuevo."),
       );
     } finally {
       setExportando(null);

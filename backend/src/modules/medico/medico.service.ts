@@ -662,7 +662,7 @@ function enviarCredenciales(
     parrafos: [
       "Un administrador de Med-IA creó tu cuenta de médico. Desde ahora, los pacientes que usen el triage podrán verte entre los especialistas sugeridos.",
       "En tu panel vas a poder completar tu perfil y tu foto, indicar si estás disponible y ver cuántas derivaciones recibiste.",
-      'Para entrar, abre el botón de abajo e inicia sesión con tu correo y la contraseña temporal. Si tu correo es de Google, también puedes usar "Continuar con Google".',
+      'Para entrar, usa el botón de abajo e inicia sesión con tu correo y la contraseña temporal. Si tu correo es de Google, también puedes usar "Continuar con Google".',
     ],
     detalles: [
       { etiqueta: "Rol", valor: "Médico" },

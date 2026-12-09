@@ -40,7 +40,7 @@ export default function CompletitudPerfil({
         aria-valuenow={completitud.porcentaje}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Completitud del perfil"
+        aria-label="Avance de tu perfil"
         className="h-2 rounded-full bg-gray-100 overflow-hidden"
       >
         <div

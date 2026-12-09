@@ -69,7 +69,7 @@ const PREGUNTAS_EJEMPLO: Record<"es" | "en", PreguntaIA[]> = {
       opciones: ["Hoy", "Desde ayer", "Hace unos días", "Hace más de una semana"],
     },
     {
-      texto: "¿En qué parte del cuerpo sentís la molestia?",
+      texto: "¿En qué parte del cuerpo sientes la molestia?",
       tipo: "texto",
       opciones: [],
     },

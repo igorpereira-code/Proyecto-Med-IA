@@ -63,7 +63,7 @@ export default function CallbackGoogle() {
       } catch (err) {
         setError(
           err instanceof Error && err.message === "canje"
-            ? "El enlace de Google venció. Intentá de nuevo."
+            ? "El enlace de Google venció. Intenta de nuevo."
             : mensajeDeError(err, "No se pudo iniciar sesión con Google."),
         );
       } finally {
@@ -98,7 +98,7 @@ export default function CallbackGoogle() {
           ¡Qué bueno verte de vuelta, {bienvenidaDeVuelta.nombre.split(" ")[0]}!
         </h1>
         <p className="text-sm text-gray-500 mt-2 mb-6">
-          Tu cuenta anterior se eliminó, así que empezás con una cuenta nueva.
+          Tu cuenta anterior se eliminó, así que empiezas con una cuenta nueva.
           Tu historial anterior ya no está disponible.
         </p>
         <button

@@ -25,7 +25,7 @@ export default function RecuperarForm() {
     e.preventDefault();
     const limpio = correo.trim();
     if (!REGEX_CORREO.test(limpio)) {
-      setError("Ingresá un correo electrónico válido");
+      setError("Ingresa un correo electrónico válido");
       return;
     }
 
@@ -37,7 +37,7 @@ export default function RecuperarForm() {
       setError(
         mensajeDeError(
           err,
-          "No pudimos procesar la solicitud. Intentá de nuevo.",
+          "No pudimos procesar la solicitud. Intenta de nuevo.",
         ),
       );
     } finally {
@@ -64,7 +64,7 @@ export default function RecuperarForm() {
             <div className="text-sm text-green-800 space-y-1">
               <p>{mensaje}</p>
               <p className="text-green-700">
-                Revisá también la carpeta de spam. El enlace vence en 24 horas.
+                Revisa también la carpeta de spam. El enlace vence en 24 horas.
               </p>
             </div>
           </div>
@@ -78,7 +78,7 @@ export default function RecuperarForm() {
       ) : (
         <>
           <p className="text-sm text-gray-500 mt-1 mb-6">
-            Ingresá el correo de tu cuenta y te enviaremos un enlace para crear
+            Ingresa el correo de tu cuenta y te enviaremos un enlace para crear
             una contraseña nueva.
           </p>
 

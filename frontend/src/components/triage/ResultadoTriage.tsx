@@ -62,7 +62,7 @@ export default function ResultadoTriage({
               <span className="font-semibold">
                 Te queda 1 consulta disponible hoy.
               </span>{" "}
-              Usala cuando la necesites.
+              Úsala cuando la necesites.
             </p>
           </div>
           <button
@@ -86,7 +86,7 @@ export default function ResultadoTriage({
             <span className="font-semibold">
               Tu caso necesita una evaluación presencial.
             </span>{" "}
-            Con lo que describiste no pudimos orientarte con seguridad: acudí a
+            Con lo que describiste no pudimos orientarte con seguridad: acude a
             un centro de salud para que un médico te revise en persona.
           </p>
         </div>
@@ -167,7 +167,7 @@ export default function ResultadoTriage({
       {consulta.correoEnviado === false && estaAutenticado && (
         <p className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg p-3">
           <History className="w-4 h-4 flex-shrink-0" />
-          Podés ver tu resultado en el historial.
+          Puedes ver tu resultado en el historial.
         </p>
       )}
 
@@ -180,11 +180,11 @@ export default function ResultadoTriage({
             </div>
             <div className="flex-1">
               <p className="font-semibold text-primary">
-                Registrate para guardar tus consultas
+                Regístrate para guardar tus consultas
               </p>
               <p className="text-sm text-gray-600 mt-1">
-                Con una cuenta podés ver tu historial cuando quieras y llevar el
-                registro de tus consultas para tu próxima visita al médico.
+                Con una cuenta puedes ver tu historial cuando quieras y llevar
+                el registro de tus consultas para tu próxima visita al médico.
               </p>
               <Link
                 href="/registro"

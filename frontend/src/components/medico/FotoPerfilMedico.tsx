@@ -56,7 +56,7 @@ export default function FotoPerfilMedico({ perfil, onActualizado }: FotoPerfilMe
       setVistaPrevia(null)
       setAviso({ tipo: 'exito', mensaje: 'Tu foto se actualizó. Ya la ven los pacientes en las sugerencias.' })
     } catch (err) {
-      setAviso({ tipo: 'error', mensaje: mensajeDeError(err, 'No se pudo guardar la foto. Intentá de nuevo.') })
+      setAviso({ tipo: 'error', mensaje: mensajeDeError(err, 'No se pudo guardar la foto. Intenta de nuevo.') })
     } finally {
       setGuardando(false)
     }
@@ -70,7 +70,7 @@ export default function FotoPerfilMedico({ perfil, onActualizado }: FotoPerfilMe
       setConfirmarQuitar(false)
       setAviso({ tipo: 'exito', mensaje: 'Quitaste tu foto. Los pacientes verán la imagen predeterminada.' })
     } catch (err) {
-      setErrorQuitar(mensajeDeError(err, 'No se pudo quitar la foto. Intentá de nuevo.'))
+      setErrorQuitar(mensajeDeError(err, 'No se pudo quitar la foto. Intenta de nuevo.'))
     } finally {
       setGuardando(false)
     }
@@ -97,7 +97,7 @@ export default function FotoPerfilMedico({ perfil, onActualizado }: FotoPerfilMe
             <h3 className="text-base font-semibold text-gray-800">Foto de perfil</h3>
             <p className="text-xs text-gray-400">
               {vistaPrevia
-                ? 'Así se verá tu foto. Confirmá para guardarla.'
+                ? 'Así se verá tu foto. Confirma para guardarla.'
                 : 'JPG o PNG de hasta 2 MB. Se recorta en un cuadrado automáticamente.'}
             </p>
           </div>

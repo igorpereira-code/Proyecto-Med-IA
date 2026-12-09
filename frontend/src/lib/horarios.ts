@@ -56,7 +56,7 @@ export function errorDelDia(bloques: BloqueHorario[]): string | null {
     (a, b) => aMinutos(a.hora_inicio) - aMinutos(b.hora_inicio),
   );
   for (const [i, b] of ordenados.entries()) {
-    if (!b.hora_inicio || !b.hora_fin) return "Completá las dos horas.";
+    if (!b.hora_inicio || !b.hora_fin) return "Completa las dos horas.";
     if (aMinutos(b.hora_inicio) >= aMinutos(b.hora_fin))
       return `${b.hora_inicio}–${b.hora_fin}: la hora de inicio debe ser anterior a la de fin.`;
     const anterior = ordenados[i - 1];
