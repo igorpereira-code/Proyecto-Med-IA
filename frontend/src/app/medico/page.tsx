@@ -14,6 +14,10 @@ import Navbar from "@/components/layout/Navbar";
 import AvatarMedico from "@/components/ui/AvatarMedico";
 import FotoPerfilMedico from "@/components/medico/FotoPerfilMedico";
 import EstadisticasMedico from "@/components/medico/EstadisticasMedico";
+import CompletitudPerfil from "@/components/medico/CompletitudPerfil";
+import HorarioSemanal from "@/components/medico/HorarioSemanal";
+import AreasAtencion from "@/components/medico/AreasAtencion";
+import { IDIOMAS_MEDICO } from "@/lib/horarios";
 import {
   Stethoscope,
   Building2,
@@ -26,6 +30,10 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
+  GraduationCap,
+  Languages,
+  ListChecks,
+  CalendarClock,
 } from "lucide-react";
 import { EsqueletoPagina } from "@/components/ui/Esqueleto";
 
@@ -35,13 +43,30 @@ const MIN_DESCRIPCION = 10;
 const MAX_DESCRIPCION = 500;
 const MIN_TELEFONO = 7;
 const MAX_TELEFONO = 15;
+const MAX_FORMACION = 200; // Mejora 2
+const MAX_EXPERIENCIA = 60;
 
-type Campo = "descripcion" | "telefono";
+type Campo = "descripcion" | "telefono" | "formacion" | "experiencia";
 type Errores = Partial<Record<Campo, string>>;
 type Aviso = { tipo: "exito" | "error"; mensaje: string };
 
-function validar(descripcion: string, telefono: string): Errores {
+function validar(
+  descripcion: string,
+  telefono: string,
+  formacion: string,
+  experiencia: string,
+): Errores {
   const errores: Errores = {};
+  if (formacion.length > MAX_FORMACION) {
+    errores.formacion = `La formación puede tener como máximo ${MAX_FORMACION} caracteres.`;
+  }
+  const anios = Number(experiencia);
+  if (
+    experiencia !== "" &&
+    (!Number.isInteger(anios) || anios < 0 || anios > MAX_EXPERIENCIA)
+  ) {
+    errores.experiencia = `Ingresá un número entero de 0 a ${MAX_EXPERIENCIA}.`;
+  }
   if (
     descripcion.length < MIN_DESCRIPCION ||
     descripcion.length > MAX_DESCRIPCION
@@ -109,7 +134,12 @@ function FilaDato({
   );
 }
 
-/** HU-042: interruptor accesible (role="switch") para la disponibilidad */
+/** Mismo contenido, sin importar el orden (para detectar cambios en las listas) */
+function mismaLista(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x) => b.includes(x));
+}
+
+/** HU-042 / Mejora 2: interruptor accesible (role="switch"): recibiendo pacientes o en pausa */
 function InterruptorDisponibilidad({
   disponible,
   cambiando,
@@ -123,19 +153,19 @@ function InterruptorDisponibilidad({
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <p className="text-base font-semibold text-gray-800">
-          {disponible ? "Disponible" : "No disponible"}
+          {disponible ? "Recibiendo pacientes" : "En pausa"}
         </p>
         <p className="text-sm text-gray-500 mt-0.5">
           {disponible
-            ? "Aparecés en las sugerencias del triage para los pacientes."
-            : "No aparecés en las sugerencias del triage hasta que vuelvas a estar disponible."}
+            ? "Aparecés en las sugerencias del triage según tu horario de atención."
+            : 'Aparecés al final de las sugerencias, marcado "En pausa". Usalo en vacaciones o licencias.'}
         </p>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={disponible}
-        aria-label="Disponibilidad para recibir pacientes"
+        aria-label="Recibir pacientes (desactivalo para ponerte en pausa)"
         onClick={onCambiar}
         disabled={cambiando}
         className={`relative inline-flex h-8 w-14 flex-shrink-0 items-center rounded-full transition-colors
@@ -177,6 +207,11 @@ export default function MedicoPage() {
   // Formulario de edición (HU-041)
   const [descripcion, setDescripcion] = useState("");
   const [telefono, setTelefono] = useState("");
+  // Mejora 2: perfil profesional
+  const [formacion, setFormacion] = useState("");
+  const [experiencia, setExperiencia] = useState("");
+  const [idiomas, setIdiomas] = useState<string[]>([]);
+  const [areas, setAreas] = useState<string[]>([]);
   const [errores, setErrores] = useState<Errores>({});
   const [guardando, setGuardando] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState<Aviso | null>(null);
@@ -188,14 +223,25 @@ export default function MedicoPage() {
     else if (!esMedico) router.replace("/");
   }, [cargandoAuth, usuario, esMedico, router]);
 
+  /** El formulario muestra lo que está guardado */
+  const llenarFormulario = useCallback((datos: PerfilMedico) => {
+    setDescripcion(datos.descripcion_profesional);
+    setTelefono(datos.telefono_contacto);
+    setFormacion(datos.formacion ?? "");
+    setExperiencia(
+      datos.anios_experiencia != null ? String(datos.anios_experiencia) : "",
+    );
+    setIdiomas(datos.idiomas ?? []);
+    setAreas(datos.areas_atencion ?? []);
+  }, []);
+
   const cargarPerfil = useCallback(async () => {
     setCargandoPerfil(true);
     setErrorPerfil(null);
     try {
       const datos = await medicoPanelService.obtenerPerfil();
       setPerfil(datos);
-      setDescripcion(datos.descripcion_profesional);
-      setTelefono(datos.telefono_contacto);
+      llenarFormulario(datos);
     } catch (err) {
       setErrorPerfil(
         mensajeDeError(
@@ -206,7 +252,7 @@ export default function MedicoPage() {
     } finally {
       setCargandoPerfil(false);
     }
-  }, []);
+  }, [llenarFormulario]);
 
   useEffect(() => {
     if (!cargandoAuth && esMedico) cargarPerfil();
@@ -240,7 +286,14 @@ export default function MedicoPage() {
 
     const descripcionLimpia = descripcion.trim();
     const telefonoLimpio = telefono.trim();
-    const nuevosErrores = validar(descripcionLimpia, telefonoLimpio);
+    const formacionLimpia = formacion.trim();
+    const experienciaLimpia = experiencia.trim();
+    const nuevosErrores = validar(
+      descripcionLimpia,
+      telefonoLimpio,
+      formacionLimpia,
+      experienciaLimpia,
+    );
     setErrores(nuevosErrores);
     setAvisoPerfil(null);
     if (Object.keys(nuevosErrores).length > 0) return;
@@ -251,6 +304,15 @@ export default function MedicoPage() {
       cambios.descripcion_profesional = descripcionLimpia;
     if (telefonoLimpio !== perfil.telefono_contacto)
       cambios.telefono_contacto = telefonoLimpio;
+    // Mejora 2
+    if (formacionLimpia !== (perfil.formacion ?? ""))
+      cambios.formacion = formacionLimpia || null;
+    const anios = experienciaLimpia === "" ? null : Number(experienciaLimpia);
+    if (anios !== (perfil.anios_experiencia ?? null))
+      cambios.anios_experiencia = anios;
+    if (!mismaLista(idiomas, perfil.idiomas ?? [])) cambios.idiomas = idiomas;
+    if (!mismaLista(areas, perfil.areas_atencion ?? []))
+      cambios.areas_atencion = areas;
     if (Object.keys(cambios).length === 0) {
       setAvisoPerfil({
         tipo: "error",
@@ -263,8 +325,7 @@ export default function MedicoPage() {
     try {
       const actualizado = await medicoPanelService.actualizarPerfil(cambios);
       setPerfil(actualizado);
-      setDescripcion(actualizado.descripcion_profesional);
-      setTelefono(actualizado.telefono_contacto);
+      llenarFormulario(actualizado);
       setAvisoPerfil({
         tipo: "exito",
         mensaje: "Tu perfil se actualizó correctamente.",
@@ -333,7 +394,8 @@ export default function MedicoPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Mi Panel</h1>
             <p className="text-sm text-gray-400 mt-1">
-              Tu perfil profesional y tu disponibilidad para los pacientes
+              Tu perfil profesional, tu horario y tu disponibilidad para los
+              pacientes
             </p>
           </div>
 
@@ -370,7 +432,7 @@ export default function MedicoPage() {
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${perfil.disponible ? "bg-green-500" : "bg-white/70"}`}
                   />
-                  {perfil.disponible ? "Disponible" : "No disponible"}
+                  {perfil.disponible ? "Recibiendo pacientes" : "En pausa"}
                 </span>
               </div>
             </div>
@@ -398,28 +460,45 @@ export default function MedicoPage() {
                   {perfil.descripcion_profesional}
                 </span>
               </FilaDato>
+              {/* Mejora 2: perfil profesional y horario */}
+              <FilaDato
+                icono={GraduationCap}
+                etiqueta="Formación y experiencia"
+              >
+                {perfil.formacion || "Sin completar"}
+                {perfil.anios_experiencia != null && (
+                  <p className="text-xs font-normal text-gray-500 mt-0.5">
+                    {perfil.anios_experiencia}{" "}
+                    {perfil.anios_experiencia === 1 ? "año" : "años"} de
+                    experiencia
+                  </p>
+                )}
+              </FilaDato>
+              <FilaDato icono={Languages} etiqueta="Idiomas">
+                {perfil.idiomas?.length
+                  ? perfil.idiomas.join(", ")
+                  : "Sin completar"}
+              </FilaDato>
+              <FilaDato icono={ListChecks} etiqueta="Áreas de atención">
+                {perfil.areas_atencion?.length
+                  ? perfil.areas_atencion.join(", ")
+                  : "Sin completar"}
+              </FilaDato>
+              <FilaDato icono={CalendarClock} etiqueta="Horario de atención">
+                {perfil.horario_resumen ?? "Sin horario cargado"}
+                {perfil.atencion && (
+                  <p className="text-xs font-normal text-gray-500 mt-0.5">
+                    {perfil.atencion.texto}
+                  </p>
+                )}
+              </FilaDato>
             </div>
           </div>
 
-          {/* ── Disponibilidad (HU-042) ── */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-8 space-y-4">
-            <InterruptorDisponibilidad
-              disponible={perfil.disponible}
-              cambiando={cambiandoDisponibilidad}
-              onCambiar={handleCambiarDisponibilidad}
-            />
-            {avisoDisponibilidad && (
-              <AvisoMensaje aviso={avisoDisponibilidad} />
-            )}
-          </div>
+          {/* ── ① Completitud y vista previa (Mejora 2) ── */}
+          <CompletitudPerfil perfil={perfil} />
 
-          {/* ── Mis derivaciones (HU-061) ── */}
-          <EstadisticasMedico />
-
-          {/* ── Foto de perfil (HU-060) ── */}
-          <FotoPerfilMedico perfil={perfil} onActualizado={setPerfil} />
-
-          {/* ── Editar perfil (HU-041) ── */}
+          {/* ── ② Editar perfil profesional (HU-041 + Mejora 2) ── */}
           <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-8">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center">
@@ -504,6 +583,121 @@ export default function MedicoPage() {
                 )}
               </div>
 
+              {/* Mejora 2: formación, experiencia, idiomas y áreas de atención */}
+              <div>
+                <label
+                  htmlFor="medico-formacion"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Formación{" "}
+                  <span className="font-normal text-gray-400">(opcional)</span>
+                </label>
+                <input
+                  id="medico-formacion"
+                  type="text"
+                  value={formacion}
+                  onChange={(e) => {
+                    setFormacion(e.target.value);
+                    setErrores((prev) => ({ ...prev, formacion: undefined }));
+                    setAvisoPerfil(null);
+                  }}
+                  maxLength={MAX_FORMACION}
+                  disabled={guardando}
+                  placeholder="Ej. Médico cirujano, con especialidad en Neurología"
+                  aria-invalid={Boolean(errores.formacion)}
+                  className={`input-field ${errores.formacion ? "border-red-300 focus:ring-red-400" : ""}`}
+                />
+                {errores.formacion && (
+                  <p role="alert" className="text-xs text-red-600 mt-1">
+                    {errores.formacion}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="medico-experiencia"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Años de experiencia{" "}
+                  <span className="font-normal text-gray-400">(opcional)</span>
+                </label>
+                <input
+                  id="medico-experiencia"
+                  type="text"
+                  inputMode="numeric"
+                  value={experiencia}
+                  onChange={(e) => {
+                    // Solo dígitos: evita "1e2" o "-3"
+                    setExperiencia(
+                      e.target.value.replace(/\D/g, "").slice(0, 2),
+                    );
+                    setErrores((prev) => ({ ...prev, experiencia: undefined }));
+                    setAvisoPerfil(null);
+                  }}
+                  disabled={guardando}
+                  placeholder="Ej. 8"
+                  aria-invalid={Boolean(errores.experiencia)}
+                  className={`input-field max-w-[8rem] ${errores.experiencia ? "border-red-300 focus:ring-red-400" : ""}`}
+                />
+                {errores.experiencia && (
+                  <p role="alert" className="text-xs text-red-600 mt-1">
+                    {errores.experiencia}
+                  </p>
+                )}
+              </div>
+
+              <fieldset>
+                <legend className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Idiomas en los que atendés
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {IDIOMAS_MEDICO.map((idioma) => {
+                    const elegido = idiomas.includes(idioma);
+                    return (
+                      <button
+                        key={idioma}
+                        type="button"
+                        aria-pressed={elegido}
+                        disabled={guardando}
+                        onClick={() => {
+                          setIdiomas((prev) =>
+                            elegido
+                              ? prev.filter((i) => i !== idioma)
+                              : [...prev, idioma],
+                          );
+                          setAvisoPerfil(null);
+                        }}
+                        className={`text-sm px-3.5 py-1.5 rounded-full border transition-colors ${
+                          elegido
+                            ? "bg-primary border-primary text-white"
+                            : "border-gray-300 text-gray-700 hover:border-primary/50"
+                        }`}
+                      >
+                        {idioma}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div>
+                <label
+                  htmlFor="medico-areas"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Áreas de atención
+                </label>
+                <AreasAtencion
+                  areas={areas}
+                  onChange={(nuevas) => {
+                    setAreas(nuevas);
+                    setAvisoPerfil(null);
+                  }}
+                  disabled={guardando}
+                />
+              </div>
+
               {avisoPerfil && <AvisoMensaje aviso={avisoPerfil} />}
 
               <div className="flex justify-end">
@@ -518,6 +712,27 @@ export default function MedicoPage() {
               </div>
             </form>
           </div>
+
+          {/* ── Foto de perfil (HU-060) ── */}
+          <FotoPerfilMedico perfil={perfil} onActualizado={setPerfil} />
+
+          {/* ── ③ Horario de atención (Mejora 2) ── */}
+          <HorarioSemanal perfil={perfil} onActualizado={setPerfil} />
+
+          {/* ── ④ Recibiendo pacientes / En pausa (HU-042, Mejora 2) ── */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-8 space-y-4">
+            <InterruptorDisponibilidad
+              disponible={perfil.disponible}
+              cambiando={cambiandoDisponibilidad}
+              onCambiar={handleCambiarDisponibilidad}
+            />
+            {avisoDisponibilidad && (
+              <AvisoMensaje aviso={avisoDisponibilidad} />
+            )}
+          </div>
+
+          {/* ── ⑤ Mis derivaciones (HU-061, Mejora 2) ── */}
+          <EstadisticasMedico />
 
           {/* ── Contraseña (HU-043: se cambia desde Mi Perfil) ── */}
           <Link
