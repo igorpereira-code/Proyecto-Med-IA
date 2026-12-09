@@ -116,13 +116,33 @@ model Medico {
   descripcion_profesional String
   telefono_contacto       String
   foto_url                String?
-  disponible              Boolean  @default(true)
+  disponible              Boolean  @default(true) // Mejora 2: false = "En pausa" (vacaciones o licencia)
   created_at              DateTime @default(now())
+  formacion               String?  @db.VarChar(200) // Mejora 2
+  anios_experiencia       Int?                      // Mejora 2
+  idiomas                 String[] @default([])     // Mejora 2: ["Español", "Quechua"]
+  areas_atencion          String[] @default([])     // Mejora 2: máx. 8, ["dolor de cabeza", "mareos"]
 
   usuario                 Usuario      @relation(fields: [id_usuario], references: [id_usuario])
   especialidad            Especialidad @relation(fields: [id_especialidad], references: [id_especialidad])
   centro_salud            CentroSalud  @relation(fields: [id_centro_salud], references: [id_centro_salud])
   sugerencias             MedicoSugerido[]
+  horarios                HorarioAtencion[] // Mejora 2
+}
+
+// Mejora 2: horario semanal de atención. Al cambiarlo, los bloques viejos quedan con activo = false
+model HorarioAtencion {
+  id_horario  Int      @id @default(autoincrement())
+  id_medico   Int
+  dia_semana  Int      // 0 = domingo ... 6 = sábado
+  hora_inicio String   @db.VarChar(5) // "08:00"
+  hora_fin    String   @db.VarChar(5) // "12:00"
+  activo      Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  medico      Medico   @relation(fields: [id_medico], references: [id_medico])
+
+  @@index([id_medico, activo])
 }
 
 // ─── Grupo 3: Núcleo del triage ──────────────────────────────────────────────
@@ -196,6 +216,7 @@ model MedicoSugerido {
   id_consulta      Int
   id_medico        Int
   orden_sugerencia Int
+  areas_coincidentes String[] @default([]) // Mejora 2: áreas del médico que coinciden con los síntomas
 
   consulta         Consulta @relation(fields: [id_consulta], references: [id_consulta])
   medico           Medico   @relation(fields: [id_medico], references: [id_medico])
