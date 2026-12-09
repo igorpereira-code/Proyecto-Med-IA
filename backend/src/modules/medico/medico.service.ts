@@ -1,17 +1,44 @@
 import { randomInt } from "crypto";
 import bcrypt from "bcryptjs";
-import { Prisma } from "@prisma/client";
+import { Prisma, NivelUrgencia } from "@prisma/client";
 import prisma from "../../config/prisma";
 import { badRequest, conflict, notFound } from "../../errors/AppError";
-import { SALT_ROUNDS, LONGITUD_PASSWORD_TEMPORAL } from "../../constants";
-import { getTodayRange, RangoFechas } from "../../shared/fechas";
+import {
+  SALT_ROUNDS,
+  LONGITUD_PASSWORD_TEMPORAL,
+  MIN_AREAS_PERFIL_COMPLETO,
+  DIAS_ROTACION_SUGERENCIAS,
+  DIAS_ATENCION_URGENCIA_MEDIA,
+  SEMANAS_ESTADISTICAS_MEDICO,
+} from "../../constants";
+import {
+  getTodayRange,
+  formatearFechaLocal,
+  RangoFechas,
+} from "../../shared/fechas";
 import { enviarCorreo } from "../../shared/correo";
 import { plantillaCorreo } from "../../shared/plantillaCorreo";
+import {
+  Atencion,
+  BloqueHorario,
+  Momento,
+  ahoraEnBolivia,
+  estadoAtencion,
+  resumirHorario,
+} from "../../shared/horarios";
+
+/** Mejora 2: solo los bloques vigentes del horario semanal, en orden */
+export const HORARIOS_ACTIVOS = {
+  where: { activo: true },
+  orderBy: [{ dia_semana: "asc" }, { hora_inicio: "asc" }],
+  select: { dia_semana: true, hora_inicio: true, hora_fin: true },
+} satisfies Prisma.HorarioAtencionFindManyArgs;
 
 const INCLUDE_MEDICO = {
   usuario: { select: { nombre: true } },
   especialidad: true,
   centro_salud: true,
+  horarios: HORARIOS_ACTIVOS,
 } as const;
 
 // Vista del administrador: incluye correo y estado de la cuenta (nunca el password_hash).
@@ -25,12 +52,219 @@ const SELECT_MEDICO_ADMIN = {
   telefono_contacto: true,
   disponible: true,
   created_at: true,
+  formacion: true,
+  anios_experiencia: true,
+  idiomas: true,
+  areas_atencion: true,
   usuario: {
     select: { id_usuario: true, nombre: true, correo: true, activo: true },
   },
   especialidad: true,
   centro_salud: true,
+  horarios: HORARIOS_ACTIVOS,
 } satisfies Prisma.MedicoSelect;
+
+// ─── Atención, completitud y orden de los médicos (Mejora 2) ──────────────────
+
+/**
+ * Agrega el estado de atención calculado al responder ("Atiende ahora", "Hoy desde las 15:00"),
+ * así siempre está actualizado (HU-058 CA-4), y el resumen de su horario.
+ */
+export function conAtencion<
+  T extends { disponible: boolean; horarios: BloqueHorario[] },
+>(medico: T, ahora: Momento = ahoraEnBolivia()) {
+  return {
+    ...medico,
+    atencion: estadoAtencion(medico.horarios, medico.disponible, ahora),
+    horario_resumen: resumirHorario(medico.horarios),
+  };
+}
+
+/** La consulta con el estado de atención de cada médico sugerido */
+export function conAtencionSugeridos<
+  T extends {
+    medicos_sugeridos: {
+      medico: { disponible: boolean; horarios: BloqueHorario[] };
+    }[];
+  },
+>(consulta: T) {
+  const ahora = ahoraEnBolivia();
+  return {
+    ...consulta,
+    medicos_sugeridos: consulta.medicos_sugeridos.map((sugerido) => ({
+      ...sugerido,
+      medico: conAtencion(sugerido.medico, ahora),
+    })),
+  };
+}
+
+interface DatosCompletitud {
+  tieneFoto: boolean;
+  descripcion_profesional: string;
+  formacion: string | null;
+  anios_experiencia: number | null;
+  idiomas: string[];
+  areas_atencion: string[];
+  horarios: BloqueHorario[];
+}
+
+/** Cuánto le falta al médico para tener el perfil completo y qué es */
+export function completitudPerfil(medico: DatosCompletitud) {
+  const requisitos: [string, boolean][] = [
+    ["Foto de perfil", medico.tieneFoto],
+    ["Descripción profesional", medico.descripcion_profesional.trim() !== ""],
+    ["Formación", Boolean(medico.formacion?.trim())],
+    ["Años de experiencia", medico.anios_experiencia !== null],
+    ["Idiomas", medico.idiomas.length > 0],
+    [
+      `Al menos ${MIN_AREAS_PERFIL_COMPLETO} áreas de atención`,
+      medico.areas_atencion.length >= MIN_AREAS_PERFIL_COMPLETO,
+    ],
+    ["Horario de atención", medico.horarios.length > 0],
+  ];
+  const cumplidos = requisitos.filter(([, cumple]) => cumple).length;
+  return {
+    porcentaje: Math.round((cumplidos / requisitos.length) * 100),
+    pendientes: requisitos
+      .filter(([, cumple]) => !cumple)
+      .map(([nombre]) => nombre),
+  };
+}
+
+type MedicoConPerfil = Prisma.MedicoGetPayload<{
+  include: typeof INCLUDE_MEDICO;
+}>;
+
+/** Lo que recibe el panel del médico: su perfil, su estado de atención y su completitud */
+function presentarPerfil(medico: MedicoConPerfil) {
+  return {
+    ...conAtencion(medico),
+    completitud: completitudPerfil({
+      ...medico,
+      tieneFoto: Boolean(medico.foto_url),
+    }),
+  };
+}
+
+/** Un candidato a sugerencia, con lo necesario para ordenarlo */
+export interface CandidatoSugerencia {
+  id_medico: number;
+  disponible: boolean;
+  horarios: BloqueHorario[];
+  usuario: { nombre: string };
+}
+
+/** Sugerencias recientes de un médico: en total y como primera opción */
+export interface SugerenciasRecientes {
+  total: number;
+  primeras: number;
+}
+
+/**
+ * Cuántas veces fue sugerido cada médico en los últimos días (rotación justa).
+ * También cuenta las veces que fue el primero: si la especialidad tiene 5 médicos o menos,
+ * todos salen siempre y el total empata, así que el primer lugar se alterna con este dato.
+ */
+export async function contarSugerenciasRecientes(
+  idsMedicos: number[],
+): Promise<Map<number, SugerenciasRecientes>> {
+  const conteo = new Map<number, SugerenciasRecientes>();
+  if (idsMedicos.length === 0) return conteo;
+  const desde = new Date();
+  desde.setDate(desde.getDate() - DIAS_ROTACION_SUGERENCIAS);
+
+  const grupos = await prisma.medicoSugerido.groupBy({
+    by: ["id_medico", "orden_sugerencia"],
+    where: {
+      id_medico: { in: idsMedicos },
+      consulta: { fecha_consulta: { gte: desde } },
+    },
+    _count: { _all: true },
+  });
+  for (const g of grupos) {
+    const actual = conteo.get(g.id_medico) ?? { total: 0, primeras: 0 };
+    actual.total += g._count._all;
+    if (g.orden_sugerencia === 1) actual.primeras += g._count._all;
+    conteo.set(g.id_medico, actual);
+  }
+  return conteo;
+}
+
+/**
+ * Grupo según cuándo atiende y la urgencia: se ordena por grupo y no por minutos exactos,
+ * para que dentro de cada grupo pese la afinidad. Sin urgencia (especialidades alternativas),
+ * todos van en un solo grupo.
+ */
+function grupoSegunUrgencia(
+  atencion: Atencion,
+  nivelUrgencia: NivelUrgencia | null,
+): number {
+  if (nivelUrgencia === "alto" || nivelUrgencia === "emergencia") {
+    if (atencion.estado === "atiende_ahora") return 0;
+    return atencion.estado === "atiende_hoy" ? 1 : 2;
+  }
+  if (nivelUrgencia === "medio") {
+    const limite = DIAS_ATENCION_URGENCIA_MEDIA * 24 * 60;
+    return (atencion.minutosHasta ?? Infinity) <= limite ? 0 : 1;
+  }
+  return 0;
+}
+
+/**
+ * Regla única para ordenar médicos (HU-058):
+ * ① al final, los que están en pausa o sin horario; ② grupo de horario según la urgencia;
+ * ③ más afinidad con los síntomas; ④ menos sugerencias recientes y, si empatan, menos veces
+ * como primera opción (rotación justa); ⑤ atiende antes y, por último, el nombre.
+ */
+export function ordenarMedicos<T extends CandidatoSugerencia>(
+  candidatos: T[],
+  opciones: {
+    nivelUrgencia: NivelUrgencia | null;
+    ahora: Momento;
+    afinidad?: Map<number, number>;
+    sugerenciasRecientes: Map<number, SugerenciasRecientes>;
+  },
+): T[] {
+  const claves = new Map(
+    candidatos.map((medico) => {
+      const atencion = estadoAtencion(
+        medico.horarios,
+        medico.disponible,
+        opciones.ahora,
+      );
+      const recientes = opciones.sugerenciasRecientes.get(medico.id_medico);
+      return [
+        medico.id_medico,
+        {
+          sinAtencion: atencion.minutosHasta === null ? 1 : 0,
+          grupo: grupoSegunUrgencia(atencion, opciones.nivelUrgencia),
+          afinidad: opciones.afinidad?.get(medico.id_medico) ?? 0,
+          recientes: recientes?.total ?? 0,
+          primeras: recientes?.primeras ?? 0,
+          minutosHasta: atencion.minutosHasta ?? Infinity,
+        },
+      ];
+    }),
+  );
+
+  return [...candidatos].sort((a, b) => {
+    const ka = claves.get(a.id_medico)!;
+    const kb = claves.get(b.id_medico)!;
+    return (
+      ka.sinAtencion - kb.sinAtencion ||
+      ka.grupo - kb.grupo ||
+      kb.afinidad - ka.afinidad ||
+      ka.recientes - kb.recientes ||
+      ka.primeras - kb.primeras ||
+      (ka.minutosHasta === kb.minutosHasta
+        ? 0
+        : ka.minutosHasta < kb.minutosHasta
+          ? -1
+          : 1) ||
+      a.usuario.nombre.localeCompare(b.usuario.nombre)
+    );
+  });
+}
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -69,13 +303,42 @@ function generarPasswordTemporal(): string {
   return caracteres.join("");
 }
 
+type MedicoAdmin = Prisma.MedicoGetPayload<{
+  select: typeof SELECT_MEDICO_ADMIN;
+}>;
+
+/**
+ * Mejora 2: el panel del administrador muestra el resumen del horario y la completitud del perfil.
+ * La foto no se trae (pesa): solo se pregunta qué médicos la tienen.
+ */
+async function presentarMedicosAdmin(medicos: MedicoAdmin[]) {
+  const conFoto = await prisma.medico.findMany({
+    where: {
+      id_medico: { in: medicos.map((m) => m.id_medico) },
+      foto_url: { not: null },
+    },
+    select: { id_medico: true },
+  });
+  const idsConFoto = new Set(conFoto.map((m) => m.id_medico));
+
+  return medicos.map((medico) => ({
+    ...medico,
+    horario_resumen: resumirHorario(medico.horarios),
+    completitud: completitudPerfil({
+      ...medico,
+      tieneFoto: idsConFoto.has(medico.id_medico),
+    }),
+  }));
+}
+
 async function obtenerMedicoAdmin(idMedico: number) {
   const medico = await prisma.medico.findUnique({
     where: { id_medico: idMedico },
     select: SELECT_MEDICO_ADMIN,
   });
   if (!medico) throw notFound("Médico");
-  return medico;
+  const [presentado] = await presentarMedicosAdmin([medico]);
+  return presentado;
 }
 
 async function validarEspecialidadActiva(idEspecialidad: number) {
@@ -112,18 +375,36 @@ async function validarCorreoLibre(correo: string, idUsuarioActual?: number) {
 export interface CambiosPerfilMedico {
   descripcion_profesional?: string;
   telefono_contacto?: string;
+  formacion?: string | null; // Mejora 2: null la quita
+  anios_experiencia?: number | null;
+  idiomas?: string[];
+  areas_atencion?: string[];
 }
 
+/**
+ * HU-057: médicos de una especialidad alternativa. Mejora 2: los que están en pausa
+ * o sin horario ya no se ocultan: aparecen al final con su estado (misma regla que el triage,
+ * sin afinidad porque aquí no hay síntomas que comparar).
+ */
 export async function getMedicosPorEspecialidad(idEspecialidad: number) {
-  return prisma.medico.findMany({
+  const medicos = await prisma.medico.findMany({
     // Una cuenta desactivada no debe ofrecerse aunque haya quedado marcada como disponible
     where: {
       id_especialidad: idEspecialidad,
-      disponible: true,
       usuario: { activo: true },
+      centro_salud: { activo: true },
     },
     include: INCLUDE_MEDICO,
   });
+  const ahora = ahoraEnBolivia();
+  const ordenados = ordenarMedicos(medicos, {
+    nivelUrgencia: null,
+    ahora,
+    sugerenciasRecientes: await contarSugerenciasRecientes(
+      medicos.map((m) => m.id_medico),
+    ),
+  });
+  return ordenados.map((medico) => conAtencion(medico, ahora));
 }
 
 /** HU-059: detalle público de un médico. Solo médicos con la cuenta activa. */
@@ -133,10 +414,10 @@ export async function getDetalleMedico(idMedico: number) {
     include: INCLUDE_MEDICO,
   });
   if (!medico) throw notFound("Médico");
-  return medico;
+  return conAtencion(medico);
 }
 
-export async function getPerfilMedico(idUsuario: number) {
+async function buscarPerfilMedico(idUsuario: number) {
   const medico = await prisma.medico.findUnique({
     where: { id_usuario: idUsuario },
     include: INCLUDE_MEDICO,
@@ -145,30 +426,42 @@ export async function getPerfilMedico(idUsuario: number) {
   return medico;
 }
 
-/** HU-041: el médico solo edita su descripción y su teléfono; la especialidad la asigna el administrador. */
+export async function getPerfilMedico(idUsuario: number) {
+  return presentarPerfil(await buscarPerfilMedico(idUsuario));
+}
+
+/**
+ * HU-041: el médico edita su descripción, su teléfono y (Mejora 2) su formación, experiencia,
+ * idiomas y áreas de atención. La especialidad la asigna el administrador.
+ */
 export async function actualizarPerfilMedico(
   idUsuario: number,
   cambios: CambiosPerfilMedico,
 ) {
-  await getPerfilMedico(idUsuario); // 404 claro si la cuenta no tiene perfil de médico
-  return prisma.medico.update({
+  await buscarPerfilMedico(idUsuario); // 404 claro si la cuenta no tiene perfil de médico
+  const medico = await prisma.medico.update({
     where: { id_usuario: idUsuario },
     data: cambios,
     include: INCLUDE_MEDICO,
   });
+  return presentarPerfil(medico);
 }
 
-/** HU-042: un médico no disponible deja de aparecer en las sugerencias del triage (RN-005). */
+/**
+ * HU-042 / Mejora 2: "disponible" ahora significa "no está en pausa" (vacaciones o licencia).
+ * En pausa sigue apareciendo en las sugerencias, pero al final y con su estado.
+ */
 export async function cambiarDisponibilidad(
   idUsuario: number,
   disponible: boolean,
 ) {
-  await getPerfilMedico(idUsuario);
-  return prisma.medico.update({
+  await buscarPerfilMedico(idUsuario);
+  const medico = await prisma.medico.update({
     where: { id_usuario: idUsuario },
     data: { disponible },
     include: INCLUDE_MEDICO,
   });
+  return presentarPerfil(medico);
 }
 
 /** HU-060: guarda la foto ya recortada (data URL) o la quita con `null` */
@@ -176,12 +469,40 @@ export async function actualizarFotoMedico(
   idUsuario: number,
   fotoUrl: string | null,
 ) {
-  await getPerfilMedico(idUsuario);
-  return prisma.medico.update({
+  await buscarPerfilMedico(idUsuario);
+  const medico = await prisma.medico.update({
     where: { id_usuario: idUsuario },
     data: { foto_url: fotoUrl },
     include: INCLUDE_MEDICO,
   });
+  return presentarPerfil(medico);
+}
+
+/** Mejora 2: el horario semanal vigente del médico */
+export async function getHorariosMedico(idUsuario: number) {
+  const medico = await buscarPerfilMedico(idUsuario);
+  return medico.horarios;
+}
+
+/**
+ * Mejora 2: reemplaza el horario semanal. Nada se borra (regla del proyecto):
+ * los bloques actuales quedan con activo = false y se crean los nuevos, todo en una transacción.
+ */
+export async function reemplazarHorariosMedico(
+  idUsuario: number,
+  bloques: BloqueHorario[],
+) {
+  const { id_medico } = await buscarPerfilMedico(idUsuario);
+  await prisma.$transaction([
+    prisma.horarioAtencion.updateMany({
+      where: { id_medico, activo: true },
+      data: { activo: false },
+    }),
+    prisma.horarioAtencion.createMany({
+      data: bloques.map((b) => ({ id_medico, ...b })),
+    }),
+  ]);
+  return getPerfilMedico(idUsuario);
 }
 
 /** HU-061: cuántas veces fue sugerido en el período, y el mes actual frente al anterior (CA-4) */
@@ -207,22 +528,107 @@ export async function getEstadisticasMedico(
       },
     });
 
-  const [total, mesActual, mesAnterior] = await Promise.all([
-    contar(periodo),
-    contar({ gte: inicioMes, lt: manana }),
-    contar({ gte: inicioMesAnterior, lt: inicioMes }),
-  ]);
+  // Mejora 2: el detalle de cada derivación del período y de las últimas semanas
+  const inicioSemanas = new Date(manana);
+  inicioSemanas.setDate(
+    inicioSemanas.getDate() - SEMANAS_ESTADISTICAS_MEDICO * 7,
+  );
 
-  return { total, mesActual, mesAnterior };
+  const [total, mesActual, mesAnterior, delPeriodo, recientes] =
+    await Promise.all([
+      contar(periodo),
+      contar({ gte: inicioMes, lt: manana }),
+      contar({ gte: inicioMesAnterior, lt: inicioMes }),
+      prisma.medicoSugerido.findMany({
+        where: {
+          id_medico: medico.id_medico,
+          consulta: { fecha_consulta: periodo },
+        },
+        select: {
+          orden_sugerencia: true,
+          areas_coincidentes: true,
+          consulta: { select: { nivel_urgencia: true } },
+        },
+      }),
+      prisma.medicoSugerido.findMany({
+        where: {
+          id_medico: medico.id_medico,
+          consulta: { fecha_consulta: { gte: inicioSemanas, lt: manana } },
+        },
+        select: { consulta: { select: { fecha_consulta: true } } },
+      }),
+    ]);
+
+  return {
+    total,
+    mesActual,
+    mesAnterior,
+    porSemana: derivacionesPorSemana(
+      recientes.map((r) => r.consulta.fecha_consulta),
+      inicioSemanas,
+    ),
+    porUrgencia: derivacionesPorUrgencia(
+      delPeriodo.map((d) => d.consulta.nivel_urgencia),
+    ),
+    primeraOpcion: delPeriodo.filter((d) => d.orden_sugerencia === 1).length,
+    conAfinidad: resumirAfinidad(delPeriodo.map((d) => d.areas_coincidentes)),
+  };
+}
+
+const MAX_AREAS_DESTACADAS = 3;
+
+/** Mejora 2: derivaciones de cada una de las últimas semanas, de la más antigua a la actual */
+function derivacionesPorSemana(fechas: Date[], inicio: Date) {
+  return Array.from({ length: SEMANAS_ESTADISTICAS_MEDICO }, (_, i) => {
+    const desde = new Date(inicio);
+    desde.setDate(desde.getDate() + i * 7);
+    const hasta = new Date(desde);
+    hasta.setDate(hasta.getDate() + 7);
+    return {
+      desde: formatearFechaLocal(desde),
+      total: fechas.filter((f) => f >= desde && f < hasta).length,
+    };
+  });
+}
+
+function derivacionesPorUrgencia(niveles: (NivelUrgencia | null)[]) {
+  const conteo: Record<NivelUrgencia, number> = {
+    bajo: 0,
+    medio: 0,
+    alto: 0,
+    emergencia: 0,
+  };
+  for (const nivel of niveles) if (nivel) conteo[nivel]++;
+  return conteo;
+}
+
+/** En cuántas derivaciones coincidieron sus áreas de atención y cuáles más */
+function resumirAfinidad(coincidencias: string[][]) {
+  const conAreas = coincidencias.filter((areas) => areas.length > 0);
+  const veces = new Map<string, number>();
+  for (const area of conAreas.flat())
+    veces.set(area, (veces.get(area) ?? 0) + 1);
+
+  return {
+    cantidad: conAreas.length,
+    porcentaje: coincidencias.length
+      ? Math.round((conAreas.length / coincidencias.length) * 100)
+      : 0,
+    areas: [...veces]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, MAX_AREAS_DESTACADAS)
+      .map(([area, cantidad]) => ({ area, cantidad })),
+  };
 }
 
 // ─── Gestión por el administrador (HU-018 a HU-021) ───────────────────────────
 
 export async function listarMedicos() {
-  return prisma.medico.findMany({
+  const medicos = await prisma.medico.findMany({
     select: SELECT_MEDICO_ADMIN,
     orderBy: { usuario: { nombre: "asc" } },
   });
+  return presentarMedicosAdmin(medicos);
 }
 
 export async function listarCentrosSalud() {

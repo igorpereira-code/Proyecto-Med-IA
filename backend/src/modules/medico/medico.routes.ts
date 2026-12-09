@@ -6,6 +6,8 @@ import {
   actualizarPerfil,
   toggleDisponibilidad,
   estadisticas,
+  misHorarios,
+  guardarHorarios,
   actualizarFoto,
   eliminarFoto,
   listar,
@@ -27,6 +29,8 @@ router.get('/perfil',                        requireAuth, soloMedico, miPerfil)
 router.patch('/perfil',                      requireAuth, soloMedico, actualizarPerfil)
 router.patch('/disponibilidad',              requireAuth, soloMedico, toggleDisponibilidad)
 router.get('/estadisticas',                  requireAuth, soloMedico, estadisticas)
+router.get('/perfil/horarios',               requireAuth, soloMedico, misHorarios)
+router.put('/perfil/horarios',               requireAuth, soloMedico, guardarHorarios)
 router.patch('/perfil/foto',                 requireAuth, soloMedico, actualizarFoto)
 router.delete('/perfil/foto',                requireAuth, soloMedico, eliminarFoto)
 router.get('/centros',                       requireAuth, soloAdmin,  centros)

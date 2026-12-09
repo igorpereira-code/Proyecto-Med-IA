@@ -2,6 +2,8 @@ import { NivelUrgencia } from "@prisma/client";
 import prisma from "../../config/prisma";
 import { enviarCorreo } from "../../shared/correo";
 import { plantillaCorreo } from "../../shared/plantillaCorreo";
+import { resumirHorario } from "../../shared/horarios";
+import { HORARIOS_ACTIVOS } from "../medico/medico.service";
 
 const TEXTO_URGENCIA: Record<NivelUrgencia, string> = {
   bajo: "Baja: puedes programar una cita sin apuro",
@@ -57,6 +59,7 @@ export async function notificarConsultaCompletada(
                 telefono_contacto: true,
                 usuario: { select: { nombre: true } },
                 centro_salud: { select: { nombre: true } },
+                horarios: HORARIOS_ACTIVOS, // Mejora 2
               },
             },
           },
@@ -75,10 +78,13 @@ export async function notificarConsultaCompletada(
       timeZone: "America/La_Paz",
     });
 
-    const medicos = consulta.medicos_sugeridos.map(
-      ({ medico }) =>
-        `${medico.usuario.nombre} — ${medico.centro_salud.nombre} (Tel. ${medico.telefono_contacto})`,
-    );
+    // Mejora 2: con el horario de atención, para que el paciente sepa cuándo ir
+    const medicos = consulta.medicos_sugeridos.map(({ medico }) => {
+      const contacto = `${medico.usuario.nombre} — ${medico.centro_salud.nombre} (Tel. ${medico.telefono_contacto})`;
+      return medico.horarios.length
+        ? `${contacto}. Atiende: ${resumirHorario(medico.horarios)}`
+        : contacto;
+    });
 
     const html = plantillaCorreo({
       titulo: "Resultado de tu consulta",

@@ -23,6 +23,13 @@ import {
   PREFIJO_CODIGO_HISTORIAL_IA,
 } from "../../constants";
 import { formatearFechaLocal } from "../../shared/fechas";
+import { ahoraEnBolivia } from "../../shared/horarios"; // Mejora 2
+import { calcularAfinidad, Afinidad } from "../../shared/afinidad"; // Mejora 2
+import {
+  HORARIOS_ACTIVOS,
+  ordenarMedicos,
+  contarSugerenciasRecientes,
+} from "../medico/medico.service"; // Mejora 2
 import {
   analizarSintomas,
   ErrorIA,
@@ -249,6 +256,11 @@ async function guardarVeredicto(
 ): Promise<boolean> {
   const medicos = await buscarMedicosSugeridos(
     datos.especialidad.id_especialidad,
+    datos.nivelUrgencia,
+    [
+      ...datos.sintomas.flatMap((s) => [s.descripcion, s.zona_cuerpo]),
+      resumen ?? "",
+    ],
   );
 
   // HU-053: el paciente confirma antes de ver el resultado. Una emergencia
@@ -266,6 +278,7 @@ async function guardarVeredicto(
         id_consulta: idConsulta,
         id_medico: m.id_medico,
         orden_sugerencia: i + 1,
+        areas_coincidentes: m.areasCoincidentes, // Mejora 2
       })),
     }),
     prisma.consulta.update({
@@ -333,20 +346,51 @@ async function crearRonda(
 }
 
 /**
- * HU-058 / RN-005: médicos de la especialidad con cuenta y centro activos,
- * primero los disponibles. Si ninguno lo está, el paciente igual ve a quién acudir.
+ * HU-058 / RN-005: médicos de la especialidad con cuenta y centro activos.
+ * Mejora 2: se ordenan por urgencia + horario + afinidad con los síntomas, turnándose
+ * cuando empatan (ordenarMedicos). Los que están en pausa van al final, con su estado.
  */
-async function buscarMedicosSugeridos(idEspecialidad: number) {
-  return prisma.medico.findMany({
+async function buscarMedicosSugeridos(
+  idEspecialidad: number,
+  nivelUrgencia: NivelUrgencia,
+  textosPaciente: string[],
+) {
+  const candidatos = await prisma.medico.findMany({
     where: {
       id_especialidad: idEspecialidad,
       usuario: { activo: true },
       centro_salud: { activo: true },
     },
-    orderBy: [{ disponible: "desc" }, { created_at: "asc" }],
-    take: MAX_MEDICOS_SUGERIDOS,
-    select: { id_medico: true },
+    select: {
+      id_medico: true,
+      disponible: true,
+      areas_atencion: true,
+      usuario: { select: { nombre: true } },
+      horarios: HORARIOS_ACTIVOS,
+    },
   });
+
+  const afinidades = new Map<number, Afinidad>(
+    candidatos.map((m) => [
+      m.id_medico,
+      calcularAfinidad(m.areas_atencion, textosPaciente),
+    ]),
+  );
+  const ordenados = ordenarMedicos(candidatos, {
+    nivelUrgencia,
+    ahora: ahoraEnBolivia(),
+    afinidad: new Map<number, number>(
+      [...afinidades].map(([id, afinidad]) => [id, afinidad.puntaje]),
+    ),
+    sugerenciasRecientes: await contarSugerenciasRecientes(
+      candidatos.map((m) => m.id_medico),
+    ),
+  });
+
+  return ordenados.slice(0, MAX_MEDICOS_SUGERIDOS).map((m) => ({
+    id_medico: m.id_medico,
+    areasCoincidentes: afinidades.get(m.id_medico)!.areasCoincidentes,
+  }));
 }
 
 // ─── IA ───────────────────────────────────────────────────────────────────────

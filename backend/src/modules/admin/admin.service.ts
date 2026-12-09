@@ -14,6 +14,7 @@ import {
   MAX_LIMITE_DIARIO,
   MAX_MEDICOS_RANKING,
 } from "../../constants";
+import { ahoraEnBolivia } from "../../shared/horarios"; // Mejora 2
 
 // Campos seguros del usuario: nunca se devuelve el password_hash
 const SELECT_USUARIO_PUBLICO = {
@@ -43,8 +44,22 @@ export async function getDashboardMetrics() {
       }),
       prisma.usuario.count({ where: { activo: true } }),
     ]);
+  // Mejora 2: médicos activos, no en pausa, con algún bloque de horario hoy (día de Bolivia)
+  const medicosAtiendenHoy = await prisma.medico.count({
+    where: {
+      disponible: true,
+      usuario: { activo: true },
+      horarios: { some: { activo: true, dia_semana: ahoraEnBolivia().dia } },
+    },
+  });
 
-  return { consultasHoy, urgenciasAltas, medicosActivos, usuariosRegistrados };
+  return {
+    consultasHoy,
+    urgenciasAltas,
+    medicosActivos,
+    usuariosRegistrados,
+    medicosAtiendenHoy,
+  };
 }
 
 export async function getUsuarios() {

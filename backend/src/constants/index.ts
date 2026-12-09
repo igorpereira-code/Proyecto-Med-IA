@@ -76,6 +76,27 @@ export const MIN_LONGITUD_DESCRIPCION_ESPECIALIDAD = 10;
 export const MAX_LONGITUD_DESCRIPCION_ESPECIALIDAD = 300;
 export const MAX_LIMITE_DIARIO = 100;
 
+// ─── Perfil, horario y sugerencia de médicos (Mejora 2) ──────────────────────
+export const ZONA_HORARIA_BOLIVIA = "America/La_Paz"; // el servidor de Render está en UTC
+export const IDIOMAS_MEDICO = [
+  "Español",
+  "Inglés",
+  "Quechua",
+  "Aymara",
+  "Guaraní",
+  "Portugués",
+] as const;
+export const MAX_LONGITUD_FORMACION = 200;
+export const MAX_ANIOS_EXPERIENCIA = 60;
+export const MAX_AREAS_ATENCION = 8;
+export const MIN_LONGITUD_AREA_ATENCION = 3;
+export const MAX_LONGITUD_AREA_ATENCION = 40;
+export const MIN_AREAS_PERFIL_COMPLETO = 3; // para la completitud del perfil
+export const MAX_BLOQUES_HORARIO_POR_DIA = 4;
+export const DIAS_ROTACION_SUGERENCIAS = 30; // rotación justa: menos sugerido en estos días, primero
+export const DIAS_ATENCION_URGENCIA_MEDIA = 3; // urgencia media: primero los que atienden en estos días
+export const SEMANAS_ESTADISTICAS_MEDICO = 8;
+
 // ─── Consultas del admin, reportes y estadísticas (Sprint 4) ─────────────────
 export const MAX_CONSULTAS_EXPORTACION = 1000; // tope de filas al exportar CSV/PDF (HU-068)
 export const MAX_MEDICOS_RANKING = 10; // HU-069

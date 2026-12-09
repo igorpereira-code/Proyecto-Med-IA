@@ -17,6 +17,10 @@ import {
   validarRespuestaSegunTipo,
 } from "./triage.service";
 import { calcularEdad } from "../../shared/fechas"; // Mejora 1
+import {
+  HORARIOS_ACTIVOS,
+  conAtencionSugeridos,
+} from "../medico/medico.service"; // Mejora 2
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -75,6 +79,7 @@ const INCLUDE_CONSULTA_COMPLETA = {
           usuario: { select: { nombre: true } },
           especialidad: true,
           centro_salud: true,
+          horarios: HORARIOS_ACTIVOS, // Mejora 2
         },
       },
     },
@@ -153,7 +158,7 @@ export async function obtenerConsulta(
   // El administrador usa GET /admin/consultas/:id, que deja el acceso en la auditoría (HU-026)
   const consulta = await cargarConsultaCompleta(idConsulta);
   if (!puedeAcceder(consulta, solicitante)) throw notFound("Consulta");
-  return consulta;
+  return conAtencionSugeridos(consulta); // Mejora 2: "Atiende ahora", "Hoy desde…"
 }
 
 export async function guardarRespuestas(
@@ -679,7 +684,10 @@ async function resultadoConsulta(
   const correoEnviado = recienCompletada
     ? await notificarConsultaCompletada(idConsulta)
     : undefined;
-  return { ...(await cargarConsultaCompleta(idConsulta)), correoEnviado };
+  const consulta = conAtencionSugeridos(
+    await cargarConsultaCompleta(idConsulta),
+  ); // Mejora 2
+  return { ...consulta, correoEnviado };
 }
 
 /** Solo el dueño de la consulta (paciente o misma sesión anónima) puede acceder a ella. */
