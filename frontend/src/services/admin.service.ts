@@ -14,6 +14,7 @@ export interface DashboardMetrics {
   urgenciasAltas: number;
   medicosActivos: number;
   usuariosRegistrados: number;
+  medicosAtiendenHoy: number; // Mejora 2: activos, no en pausa y con horario hoy
 }
 
 export interface ConsultaReciente {

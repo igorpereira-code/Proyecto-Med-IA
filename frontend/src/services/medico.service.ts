@@ -1,5 +1,6 @@
 import apiClient from '@/lib/apiClient'
 import { ApiResponse } from '@/types'
+import { CompletitudPerfil } from './medicoPanel.service'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,8 @@ export interface MedicoAdmin {
   usuario:                 { id_usuario: number; nombre: string; correo: string; activo: boolean }
   especialidad:            EspecialidadResumen
   centro_salud:            CentroSaludResumen
+  horario_resumen:         string                    // Mejora 2: "Lun a Vie 08:00–12:00"
+  completitud:             CompletitudPerfil         // Mejora 2
 }
 
 export interface DatosMedico {

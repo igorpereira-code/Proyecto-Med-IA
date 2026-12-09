@@ -329,8 +329,8 @@ export default function AdminPage() {
                   cargando={cargando && !metricas}
                 />
                 <StatsCard
-                  titulo="Médicos activos"
-                  valor={metricas?.medicosActivos ?? 0}
+                  titulo="Atienden hoy"
+                  valor={metricas?.medicosAtiendenHoy ?? 0}
                   icono={UserCheck}
                   color="verde"
                   subtexto={

@@ -223,12 +223,14 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px]">
+          <table className="w-full min-w-[1040px]">
             <thead className="bg-gray-50">
               <tr className="text-xs text-gray-400 uppercase tracking-wider">
                 <th className="px-5 py-3 text-left font-medium">Médico</th>
                 <th className="px-5 py-3 text-left font-medium">Especialidad y centro</th>
                 <th className="px-5 py-3 text-left font-medium">Teléfono</th>
+                <th className="px-5 py-3 text-left font-medium">Horario</th>
+                <th className="px-5 py-3 text-left font-medium">Perfil</th>
                 <th className="px-5 py-3 text-left font-medium">Estado</th>
                 <th className="px-5 py-3 text-center font-medium">Acciones</th>
               </tr>
@@ -249,6 +251,23 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
                     )}
                   </td>
                   <td className="px-5 py-4 text-sm text-gray-600 whitespace-nowrap">{m.telefono_contacto}</td>
+                  {/* Mejora 2: horario y completitud del perfil */}
+                  <td className="px-5 py-4 text-xs text-gray-600 max-w-[14rem]">
+                    {m.horario_resumen === 'Sin horario cargado'
+                      ? <span className="text-gray-400">Sin horario</span>
+                      : m.horario_resumen}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="w-20" title={m.completitud.pendientes.length ? `Falta: ${m.completitud.pendientes.join(', ')}` : 'Perfil completo'}>
+                      <p className="text-xs font-semibold text-gray-700 tabular-nums">{m.completitud.porcentaje} %</p>
+                      <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden mt-1">
+                        <div
+                          className={`h-full rounded-full ${m.completitud.porcentaje === 100 ? 'bg-green-500' : 'bg-primary'}`}
+                          style={{ width: `${m.completitud.porcentaje}%` }}
+                        />
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-5 py-4">
                     <div className="flex flex-col items-start gap-1">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
@@ -257,7 +276,7 @@ export default function MedicosPanel({ onDatosCambiados }: MedicosPanelProps) {
                         {m.usuario.activo ? 'Activo' : 'Inactivo'}
                       </span>
                       {m.usuario.activo && !m.disponible && (
-                        <span className="text-xs text-gray-400 whitespace-nowrap">No disponible</span>
+                        <span className="text-xs text-gray-400 whitespace-nowrap">En pausa</span>
                       )}
                     </div>
                   </td>
