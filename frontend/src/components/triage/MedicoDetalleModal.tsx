@@ -5,11 +5,18 @@ import { Medico } from '@/types'
 import { medicoPanelService } from '@/services/medicoPanel.service'
 import Modal from '@/components/admin/Modal'
 import AvatarMedico from '@/components/ui/AvatarMedico'
-import { User, Phone, MapPin, Building2, FileText, Loader2, AlertTriangle } from 'lucide-react'
+import EstadoAtencion from './EstadoAtencion'
+import { DIAS_SEMANA, ORDEN_SEMANA, bloquesDelDia, diaDeHoyEnBolivia } from '@/lib/horarios'
+import {
+  User, Phone, MapPin, Building2, FileText, Loader2, AlertTriangle,
+  GraduationCap, Languages, ListChecks, CalendarClock,
+} from 'lucide-react'
 
 interface MedicoDetalleModalProps {
   /** Datos que ya trae el resultado del triage: se muestran al instante mientras se actualizan */
   medico:   Medico
+  /** Mejora 2: áreas que coinciden con los síntomas de la consulta (se resaltan) */
+  areasCoincidentes?: string[]
   onCerrar: () => void
 }
 
@@ -34,7 +41,36 @@ function Seccion({ icono: Icono, titulo, children }: {
 }
 
 /** HU-059: información completa del médico sugerido (GET /medicos/:id, público) */
-export default function MedicoDetalleModal({ medico: inicial, onCerrar }: MedicoDetalleModalProps) {
+/** Mejora 2: horario semanal de lunes a domingo, con el día de hoy marcado */
+function TablaHorario({ medico }: { medico: Medico }) {
+  const horarios = medico.horarios ?? []
+  const hoy = diaDeHoyEnBolivia()
+  return (
+    <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 overflow-hidden">
+      {ORDEN_SEMANA.map((dia) => {
+        const bloques = bloquesDelDia(horarios, dia)
+        const esHoy = dia === hoy
+        return (
+          <div
+            key={dia}
+            className={`flex items-start justify-between gap-3 px-3 py-2 text-xs ${esHoy ? 'bg-primary-100/60' : ''}`}
+          >
+            <span className={esHoy ? 'font-semibold text-primary' : 'text-gray-500'}>
+              {DIAS_SEMANA[dia]}{esHoy ? ' (hoy)' : ''}
+            </span>
+            <span className={`text-right ${bloques.length ? 'text-gray-800 font-medium' : 'text-gray-400'}`}>
+              {bloques.length
+                ? bloques.map((b) => `${b.hora_inicio}–${b.hora_fin}`).join(' y ')
+                : 'No atiende'}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default function MedicoDetalleModal({ medico: inicial, areasCoincidentes = [], onCerrar }: MedicoDetalleModalProps) {
   const [medico, setMedico] = useState<Medico>(inicial)
   const [estado, setEstado] = useState<EstadoDetalle>('cargando')
 
@@ -57,6 +93,9 @@ export default function MedicoDetalleModal({ medico: inicial, onCerrar }: Medico
   const nombre       = medico.usuario?.nombre ?? 'Médico'
   const especialidad = medico.especialidad
   const centro       = medico.centro_salud
+  const areas        = medico.areas_atencion ?? []
+  const idiomas      = medico.idiomas ?? []
+  const coincide     = (area: string) => areasCoincidentes.some((a) => a.toLowerCase() === area.toLowerCase())
 
   return (
     <Modal
@@ -92,13 +131,7 @@ export default function MedicoDetalleModal({ medico: inicial, onCerrar }: Medico
             <p className="font-semibold text-gray-900 break-words">{nombre}</p>
             {especialidad && <p className="text-sm text-primary-600">{especialidad.nombre}</p>}
           </div>
-          <span
-            className={`text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 ${
-              medico.disponible ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-            }`}
-          >
-            {medico.disponible ? 'Disponible' : 'No disponible'}
-          </span>
+          <EstadoAtencion medico={medico} className="flex-shrink-0 text-right" />
         </div>
 
         {estado === 'cargando' && (
@@ -121,6 +154,51 @@ export default function MedicoDetalleModal({ medico: inicial, onCerrar }: Medico
         {medico.descripcion_profesional && (
           <Seccion icono={FileText} titulo="Sobre el médico">
             <p className="text-gray-700 whitespace-pre-line">{medico.descripcion_profesional}</p>
+          </Seccion>
+        )}
+
+        {/* Mejora 2: perfil profesional */}
+        {(medico.formacion || medico.anios_experiencia != null) && (
+          <Seccion icono={GraduationCap} titulo="Formación y experiencia">
+            {medico.formacion && <p>{medico.formacion}</p>}
+            {medico.anios_experiencia != null && (
+              <p className="text-gray-500">
+                {medico.anios_experiencia} {medico.anios_experiencia === 1 ? 'año' : 'años'} de experiencia
+              </p>
+            )}
+          </Seccion>
+        )}
+
+        {idiomas.length > 0 && (
+          <Seccion icono={Languages} titulo="Idiomas">
+            {idiomas.join(', ')}
+          </Seccion>
+        )}
+
+        {areas.length > 0 && (
+          <Seccion icono={ListChecks} titulo="Áreas de atención">
+            <div className="flex flex-wrap gap-1.5 mt-0.5">
+              {areas.map((area) => (
+                <span
+                  key={area}
+                  className={`text-xs px-2.5 py-1 rounded-full ${
+                    coincide(area) ? 'bg-green-100 text-green-700 font-medium' : 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  {area}
+                </span>
+              ))}
+            </div>
+            {areasCoincidentes.length > 0 && (
+              <p className="text-xs text-green-700 mt-1.5">En verde, las que coinciden con tu consulta.</p>
+            )}
+          </Seccion>
+        )}
+
+        {medico.horarios && (
+          <Seccion icono={CalendarClock} titulo="Horario de atención">
+            {medico.atencion && <p className="text-xs text-gray-500 mb-2">{medico.atencion.texto}</p>}
+            <TablaHorario medico={medico} />
           </Seccion>
         )}
 

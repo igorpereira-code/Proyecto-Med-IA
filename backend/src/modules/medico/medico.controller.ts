@@ -12,6 +12,8 @@ import {
   cambiarEstadoMedico,
   actualizarFotoMedico,
   getEstadisticasMedico,
+  getHorariosMedico,
+  reemplazarHorariosMedico,
   DatosNuevoMedico,
   CambiosMedico,
   CambiosPerfilMedico,
@@ -19,6 +21,7 @@ import {
 import { ok, AuthenticatedRequest } from '../../shared/types'
 import { badRequest } from '../../errors/AppError'
 import { parsearRangoFechas, formatearFechaLocal } from '../../shared/fechas'
+import { aMinutos, BloqueHorario } from '../../shared/horarios'
 import {
   MIN_LONGITUD_NOMBRE,
   MAX_LONGITUD_NOMBRE,
@@ -28,6 +31,13 @@ import {
   MAX_LONGITUD_TELEFONO,
   MAX_BYTES_FOTO_MEDICO,
   DIAS_PERIODO_POR_DEFECTO,
+  IDIOMAS_MEDICO,
+  MAX_LONGITUD_FORMACION,
+  MAX_ANIOS_EXPERIENCIA,
+  MAX_AREAS_ATENCION,
+  MIN_LONGITUD_AREA_ATENCION,
+  MAX_LONGITUD_AREA_ATENCION,
+  MAX_BLOQUES_HORARIO_POR_DIA,
 } from '../../constants'
 
 // ─── Validaciones de entrada ──────────────────────────────────────────────────
@@ -102,15 +112,101 @@ function validarCambiosMedico(body: unknown): CambiosMedico {
   return cambios
 }
 
-/** HU-041: el médico solo puede cambiar su descripción y su teléfono (la especialidad no) */
+// ─── Perfil profesional y horario (Mejora 2) ──────────────────────────────────
+
+/** Texto opcional: vacío o null lo quita */
+function validarFormacion(valor: unknown): string | null {
+  if (valor === null || (typeof valor === 'string' && !valor.trim())) return null
+  if (typeof valor !== 'string') throw badRequest('La formación no es válida')
+  const formacion = valor.trim()
+  if (formacion.length > MAX_LONGITUD_FORMACION) {
+    throw badRequest(`La formación puede tener como máximo ${MAX_LONGITUD_FORMACION} caracteres`)
+  }
+  return formacion
+}
+
+function validarExperiencia(valor: unknown): number | null {
+  if (valor === null || valor === '') return null
+  const anios = typeof valor === 'number' || typeof valor === 'string' ? Number(valor) : NaN
+  if (!Number.isInteger(anios) || anios < 0 || anios > MAX_ANIOS_EXPERIENCIA) {
+    throw badRequest(`Los años de experiencia deben ser un número entero entre 0 y ${MAX_ANIOS_EXPERIENCIA}`)
+  }
+  return anios
+}
+
+function validarIdiomas(valor: unknown): string[] {
+  if (!Array.isArray(valor)) throw badRequest('Los idiomas deben enviarse como una lista')
+  const permitidos: readonly string[] = IDIOMAS_MEDICO
+  if (!valor.every((idioma) => typeof idioma === 'string' && permitidos.includes(idioma))) {
+    throw badRequest(`Los idiomas deben ser de esta lista: ${IDIOMAS_MEDICO.join(', ')}`)
+  }
+  return [...new Set(valor as string[])]
+}
+
+function validarAreas(valor: unknown): string[] {
+  if (!Array.isArray(valor)) throw badRequest('Las áreas de atención deben enviarse como una lista')
+  if (valor.length > MAX_AREAS_ATENCION) {
+    throw badRequest(`Puedes indicar como máximo ${MAX_AREAS_ATENCION} áreas de atención`)
+  }
+  const areas = valor.map((area) => {
+    if (typeof area !== 'string') throw badRequest('Cada área de atención debe ser un texto')
+    const limpia = area.trim().replace(/\s+/g, ' ')
+    if (limpia.length < MIN_LONGITUD_AREA_ATENCION || limpia.length > MAX_LONGITUD_AREA_ATENCION) {
+      throw badRequest(`Cada área de atención debe tener entre ${MIN_LONGITUD_AREA_ATENCION} y ${MAX_LONGITUD_AREA_ATENCION} caracteres`)
+    }
+    return limpia
+  })
+  const sinRepetir = new Set(areas.map((a) => a.toLowerCase()))
+  if (sinRepetir.size !== areas.length) throw badRequest('Hay áreas de atención repetidas')
+  return areas
+}
+
+const REGEX_HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Bloques del horario semanal: día 0 a 6, "HH:MM", inicio antes que fin, sin cruces y hasta 4 por día */
+function validarHorarios(valor: unknown): BloqueHorario[] {
+  if (!Array.isArray(valor)) throw badRequest('El horario debe enviarse como una lista de bloques')
+
+  const bloques = valor.map((b) => {
+    const { dia_semana, hora_inicio, hora_fin } = (b ?? {}) as Record<string, unknown>
+    if (!Number.isInteger(dia_semana) || (dia_semana as number) < 0 || (dia_semana as number) > 6) {
+      throw badRequest('El día de cada bloque debe ser un número de 0 (domingo) a 6 (sábado)')
+    }
+    if (typeof hora_inicio !== 'string' || typeof hora_fin !== 'string' || !REGEX_HORA.test(hora_inicio) || !REGEX_HORA.test(hora_fin)) {
+      throw badRequest('Las horas deben tener el formato HH:MM, por ejemplo 08:00')
+    }
+    if (aMinutos(hora_inicio) >= aMinutos(hora_fin)) {
+      throw badRequest(`El bloque ${hora_inicio}–${hora_fin} debe empezar antes de terminar`)
+    }
+    return { dia_semana: dia_semana as number, hora_inicio, hora_fin }
+  })
+
+  for (let dia = 0; dia <= 6; dia++) {
+    const delDia = bloques
+      .filter((b) => b.dia_semana === dia)
+      .sort((a, b) => aMinutos(a.hora_inicio) - aMinutos(b.hora_inicio))
+    if (delDia.length > MAX_BLOQUES_HORARIO_POR_DIA) {
+      throw badRequest(`Cada día puede tener como máximo ${MAX_BLOQUES_HORARIO_POR_DIA} bloques`)
+    }
+    const cruce = delDia.find((b, i) => i > 0 && aMinutos(b.hora_inicio) < aMinutos(delDia[i - 1].hora_fin))
+    if (cruce) throw badRequest(`Hay bloques que se cruzan en el mismo día (${cruce.hora_inicio})`)
+  }
+  return bloques
+}
+
+/** HU-041: el médico no puede cambiar su especialidad. Mejora 2: suma formación, experiencia, idiomas y áreas */
 function validarCambiosPerfil(body: unknown): CambiosPerfilMedico {
   const datos = (body ?? {}) as Record<string, unknown>
   const cambios: CambiosPerfilMedico = {
     descripcion_profesional: siViene(datos, 'descripcion_profesional', (v) => validarTexto(v, 'descripción profesional', MIN_LONGITUD_DESCRIPCION_MEDICO, MAX_LONGITUD_DESCRIPCION_MEDICO)),
     telefono_contacto:       siViene(datos, 'telefono_contacto', validarTelefono),
+    formacion:               siViene(datos, 'formacion', validarFormacion),
+    anios_experiencia:       siViene(datos, 'anios_experiencia', validarExperiencia),
+    idiomas:                 siViene(datos, 'idiomas', validarIdiomas),
+    areas_atencion:          siViene(datos, 'areas_atencion', validarAreas),
   }
   if (Object.values(cambios).every((v) => v === undefined)) {
-    throw badRequest('Envía la descripción profesional o el teléfono para actualizar')
+    throw badRequest('Envía al menos un dato de tu perfil para actualizar')
   }
   return cambios
 }
@@ -183,6 +279,19 @@ export async function estadisticas(req: Request, res: Response) {
     desde: periodo.gte ? formatearFechaLocal(periodo.gte) : null,
     hasta: periodo.lt ? formatearFechaLocal(new Date(periodo.lt.getTime() - 1)) : null,
   }))
+}
+
+/** Mejora 2: GET /medicos/perfil/horarios */
+export async function misHorarios(req: Request, res: Response) {
+  const { id_usuario } = (req as AuthenticatedRequest).usuario
+  res.json(ok(await getHorariosMedico(id_usuario)))
+}
+
+/** Mejora 2: PUT /medicos/perfil/horarios con { bloques } — reemplaza el horario y devuelve el perfil */
+export async function guardarHorarios(req: Request, res: Response) {
+  const { id_usuario } = (req as AuthenticatedRequest).usuario
+  const perfil         = await reemplazarHorariosMedico(id_usuario, validarHorarios(req.body?.bloques))
+  res.json(ok(perfil))
 }
 
 export async function actualizarFoto(req: Request, res: Response) {

@@ -2,7 +2,7 @@
 
 import { Consulta } from "@/types";
 import Semaforo from "./Semaforo";
-import MedicoCard from "./MedicoCard";
+import MedicosSugeridos from "./MedicosSugeridos";
 import EspecialidadesAlternativas from "./EspecialidadesAlternativas";
 import {
   AlertTriangle,
@@ -12,11 +12,11 @@ import {
   UserPlus,
   History,
   Mail,
-  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { esCasoComplejo } from "@/lib/triage";
+import ConsultaRelacionadaAviso from "./ConsultaRelacionadaAviso";
 
 interface ResultadoTriageProps {
   consulta: Consulta;
@@ -36,9 +36,6 @@ export default function ResultadoTriage({
   const nivelUrgencia = consulta.nivel_urgencia ?? "bajo";
   const { estaAutenticado, cargando: cargandoSesion } = useAuth();
   const esAnonimo = !cargandoSesion && !estaAutenticado;
-  // HU-058 CA-2: se muestran igual, pero se avisa que hoy nadie está disponible
-  const ningunoDisponible =
-    medicosLista.length > 0 && medicosLista.every(({ medico }) => !medico.disponible);
   const casoComplejo = esCasoComplejo(consulta.motivo_derivacion);
 
   return (
@@ -126,6 +123,9 @@ export default function ResultadoTriage({
         </div>
       )}
 
+      {/* Mejora 3: si la IA la relacionó con una consulta anterior del paciente */}
+      <ConsultaRelacionadaAviso consulta={consulta} />
+
       {/* Síntomas identificados */}
       {sintomasLista.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-200 p-5">
@@ -151,33 +151,11 @@ export default function ResultadoTriage({
         </div>
       )}
 
-      {/* Médicos sugeridos */}
-      <div>
-        <p className="font-semibold text-gray-900 mb-3">
-          Médicos{especialidad ? ` de ${especialidad.nombre}` : ""}
-        </p>
-        {ningunoDisponible && (
-          <p
-            role="status"
-            className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3"
-          >
-            <Clock className="w-4 h-4 flex-shrink-0" />
-            Ningún médico está disponible ahora; intentá más tarde.
-          </p>
-        )}
-        {medicosLista.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {medicosLista.map(({ medico }) => (
-              <MedicoCard key={medico.id_medico} medico={medico} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500 bg-gray-50 rounded-lg p-4 text-center">
-            No hay médicos disponibles en esta especialidad en este momento. Te
-            recomendamos contactar directamente a un centro de salud.
-          </p>
-        )}
-      </div>
+      {/* Médicos sugeridos (Mejora 2: su propio componente) */}
+      <MedicosSugeridos
+        medicos={medicosLista}
+        especialidad={especialidad?.nombre}
+      />
 
       {/* Aviso del correo con el resumen (HU-070) */}
       {consulta.correoEnviado === true && (

@@ -37,6 +37,15 @@ enum EstadoConsulta {
   cancelada
 }
 
+// Mejora 1: cómo se responde cada pregunta de seguimiento de la IA
+enum TipoPregunta {
+  texto
+  si_no
+  opcion_unica
+  opcion_multiple
+  escala
+}
+
 // ─── Grupo 1: Usuarios y roles ───────────────────────────────────────────────
 
 model Usuario {
@@ -107,13 +116,33 @@ model Medico {
   descripcion_profesional String
   telefono_contacto       String
   foto_url                String?
-  disponible              Boolean  @default(true)
+  disponible              Boolean  @default(true) // Mejora 2: false = "En pausa" (vacaciones o licencia)
   created_at              DateTime @default(now())
+  formacion               String?  @db.VarChar(200) // Mejora 2
+  anios_experiencia       Int?                      // Mejora 2
+  idiomas                 String[] @default([])     // Mejora 2: ["Español", "Quechua"]
+  areas_atencion          String[] @default([])     // Mejora 2: máx. 8, ["dolor de cabeza", "mareos"]
 
   usuario                 Usuario      @relation(fields: [id_usuario], references: [id_usuario])
   especialidad            Especialidad @relation(fields: [id_especialidad], references: [id_especialidad])
   centro_salud            CentroSalud  @relation(fields: [id_centro_salud], references: [id_centro_salud])
   sugerencias             MedicoSugerido[]
+  horarios                HorarioAtencion[] // Mejora 2
+}
+
+// Mejora 2: horario semanal de atención. Al cambiarlo, los bloques viejos quedan con activo = false
+model HorarioAtencion {
+  id_horario  Int      @id @default(autoincrement())
+  id_medico   Int
+  dia_semana  Int      // 0 = domingo ... 6 = sábado
+  hora_inicio String   @db.VarChar(5) // "08:00"
+  hora_fin    String   @db.VarChar(5) // "12:00"
+  activo      Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  medico      Medico   @relation(fields: [id_medico], references: [id_medico])
+
+  @@index([id_medico, activo])
 }
 
 // ─── Grupo 3: Núcleo del triage ──────────────────────────────────────────────
@@ -127,9 +156,12 @@ model Consulta {
   nivel_urgencia           NivelUrgencia?
   tipo_derivacion          TipoDerivacion?
   motivo_derivacion        String?
+  edad_paciente            Int?                            // Mejora 1: edad usada en el análisis
   resumen_sintomas         String?                         // HU-055
   especialidades_alternativas Json?                        // HU-057
   oculta_paciente          Boolean         @default(false) // HU-065
+  id_consulta_relacionada  Int?                            // Mejora 3: consulta anterior relacionada
+  explicacion_relacion     String?                         // Mejora 3: por qué la IA las relacionó
   estado                   EstadoConsulta  @default(en_proceso)
   fecha_consulta           DateTime        @default(now())
   created_at               DateTime        @default(now())
@@ -139,6 +171,11 @@ model Consulta {
   rondas                   RondaPreguntas[]
   sintomas_extraidos       SintomaExtraido[]
   medicos_sugeridos        MedicoSugerido[]
+
+  consulta_relacionada     Consulta?      @relation("ConsultaRelacionada", fields: [id_consulta_relacionada], references: [id_consulta], onDelete: SetNull)
+  consultas_posteriores    Consulta[]     @relation("ConsultaRelacionada")
+
+  @@index([id_consulta_relacionada])
 }
 
 model RondaPreguntas {
@@ -157,6 +194,8 @@ model PreguntaRespuesta {
   pregunta   String
   respuesta  String @default("")
   orden      Int
+  tipo       TipoPregunta @default(texto) // Mejora 1
+  opciones   Json?                         // Mejora 1: opciones de las preguntas cerradas
 
   ronda      RondaPreguntas @relation(fields: [id_ronda], references: [id_ronda])
 }
@@ -177,6 +216,7 @@ model MedicoSugerido {
   id_consulta      Int
   id_medico        Int
   orden_sugerencia Int
+  areas_coincidentes String[] @default([]) // Mejora 2: áreas del médico que coinciden con los síntomas
 
   consulta         Consulta @relation(fields: [id_consulta], references: [id_consulta])
   medico           Medico   @relation(fields: [id_medico], references: [id_medico])

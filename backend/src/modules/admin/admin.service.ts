@@ -1,5 +1,6 @@
 import { Prisma, NivelUrgencia, EstadoConsulta } from "@prisma/client";
 import prisma from "../../config/prisma";
+import { SELECT_CONSULTA_VINCULADA } from "../consulta/consulta.service";
 import { badRequest, notFound } from "../../errors/AppError";
 import {
   getTodayRange,
@@ -13,6 +14,7 @@ import {
   MAX_LIMITE_DIARIO,
   MAX_MEDICOS_RANKING,
 } from "../../constants";
+import { ahoraEnBolivia } from "../../shared/horarios"; // Mejora 2
 
 // Campos seguros del usuario: nunca se devuelve el password_hash
 const SELECT_USUARIO_PUBLICO = {
@@ -42,8 +44,22 @@ export async function getDashboardMetrics() {
       }),
       prisma.usuario.count({ where: { activo: true } }),
     ]);
+  // Mejora 2: médicos activos, no en pausa, con algún bloque de horario hoy (día de Bolivia)
+  const medicosAtiendenHoy = await prisma.medico.count({
+    where: {
+      disponible: true,
+      usuario: { activo: true },
+      horarios: { some: { activo: true, dia_semana: ahoraEnBolivia().dia } },
+    },
+  });
 
-  return { consultasHoy, urgenciasAltas, medicosActivos, usuariosRegistrados };
+  return {
+    consultasHoy,
+    urgenciasAltas,
+    medicosActivos,
+    usuariosRegistrados,
+    medicosAtiendenHoy,
+  };
 }
 
 export async function getUsuarios() {
@@ -226,6 +242,12 @@ const INCLUDE_CONSULTA_LISTA = {
 /** Todo lo que el admin necesita para auditar una consulta (HU-026 CA-1) */
 const INCLUDE_CONSULTA_DETALLE = {
   ...INCLUDE_CONSULTA_LISTA,
+  // Mejora 3: el admin ve el vínculo completo, también con consultas que el paciente ocultó
+  consulta_relacionada: { select: SELECT_CONSULTA_VINCULADA },
+  consultas_posteriores: {
+    orderBy: { fecha_consulta: "asc" },
+    select: SELECT_CONSULTA_VINCULADA,
+  },
   sintomas_extraidos: { orderBy: { relevancia: "desc" } },
   rondas: {
     orderBy: { numero_ronda: "asc" },
@@ -506,7 +528,9 @@ export async function getEstadisticasPeriodo(fecha: RangoFechas) {
       cantidad: g._count._all,
       porcentaje: porcentaje(g._count._all, totalConResultado),
     }))
-    .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
+    .sort(
+      (a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre),
+    );
 
   return {
     total,
