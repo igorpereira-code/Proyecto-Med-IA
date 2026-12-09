@@ -33,15 +33,42 @@ export interface CentroSalud {
   telefono?: string;
 }
 
+/** Mejora 2: un bloque del horario semanal (horas "HH:MM" de Bolivia) */
+export interface BloqueHorario {
+  dia_semana: number; // 0 = domingo ... 6 = sábado
+  hora_inicio: string;
+  hora_fin: string;
+}
+
+/** Mejora 2: lo calcula el backend al responder, según la hora de Bolivia */
+export type EstadoAtencion =
+  | "atiende_ahora"
+  | "atiende_hoy"
+  | "proxima"
+  | "en_pausa"
+  | "sin_horario";
+
 export interface Medico {
   id_medico: number;
   descripcion_profesional: string;
   telefono_contacto: string;
   foto_url?: string | null; // data URL de la foto (HU-060)
-  disponible: boolean;
+  disponible: boolean; // Mejora 2: false = "En pausa"
   usuario?: { nombre: string };
   especialidad?: Especialidad;
   centro_salud?: CentroSalud;
+  // Mejora 2: perfil profesional, horario y estado de atención
+  formacion?: string | null;
+  anios_experiencia?: number | null;
+  idiomas?: string[];
+  areas_atencion?: string[];
+  horarios?: BloqueHorario[];
+  horario_resumen?: string; // "Lun a Vie 08:00–12:00"
+  atencion?: {
+    estado: EstadoAtencion;
+    texto: string;
+    minutosHasta: number | null;
+  };
 }
 
 /** Mejora 1: cómo se responde cada pregunta de seguimiento de la IA */
@@ -99,7 +126,7 @@ export interface Consulta {
   fecha_consulta: string;
   especialidad_sugerida?: Especialidad;
   motivo_derivacion?: string | null; // por qué se sugiere esa especialidad (HU-010 CA-5, HU-029)
-  medicos_sugeridos?: { medico: Medico }[];
+  medicos_sugeridos?: { medico: Medico; areas_coincidentes?: string[] }[]; // Mejora 2: afinidad
   rondas?: RondaPreguntas[];
   sintomas_extraidos?: SintomaExtraido[];
   resumen_sintomas?: string | null; // HU-055
