@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { esCasoComplejo } from "@/lib/triage";
+import ConsultaRelacionadaAviso from "./ConsultaRelacionadaAviso";
 
 interface ResultadoTriageProps {
   consulta: Consulta;
@@ -121,6 +122,9 @@ export default function ResultadoTriage({
           />
         </div>
       )}
+
+      {/* Mejora 3: si la IA la relacionó con una consulta anterior del paciente */}
+      <ConsultaRelacionadaAviso consulta={consulta} />
 
       {/* Síntomas identificados */}
       {sintomasLista.length > 0 && (
